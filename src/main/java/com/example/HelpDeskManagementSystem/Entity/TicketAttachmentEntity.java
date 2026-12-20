@@ -17,7 +17,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "ticket_attachment")
+@Table(name = "ticket_attachments")
 @Getter
 @Setter
 @NoArgsConstructor
