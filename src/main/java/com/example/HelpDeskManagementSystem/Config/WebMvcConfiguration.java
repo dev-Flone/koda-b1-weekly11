@@ -1,11 +1,11 @@
-package com.example.HelpDeskManagementSystem.Config;
+package com.example.HelpDeskManagementSystem.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import com.example.HelpDeskManagementSystem.Interceptor.RequestLoggingInterceptor;
+import com.example.HelpDeskManagementSystem.interceptor.RequestLoggingInterceptor;
 
 import lombok.RequiredArgsConstructor;
 
@@ -13,27 +13,27 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WebMvcConfiguration implements WebMvcConfigurer {
 
-    private final RequestLoggingInterceptor requestLoggingInterceptor;
+        private final RequestLoggingInterceptor requestLoggingInterceptor;
 
-    private final CorsProperties corsProperties;
+        private final CorsProperties corsProperties;
 
-    @Override
-    public void addInterceptors(InterceptorRegistry registry) {
+        @Override
+        public void addInterceptors(InterceptorRegistry registry) {
 
-        registry.addInterceptor(requestLoggingInterceptor).addPathPatterns("/api/**");
-    }
+                registry.addInterceptor(requestLoggingInterceptor).addPathPatterns("/api/**");
+        }
 
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
+        @Override
+        public void addCorsMappings(CorsRegistry registry) {
 
-        registry.addMapping("/api/**")
-                .allowedOrigins(
-                        corsProperties.getAllowedOrigins().toArray(String[]::new))
-                .allowedMethods(
-                        corsProperties.getAllowedMethods().toArray(String[]::new))
-                .allowedHeaders(
-                        corsProperties.getAllowedHeaders().toArray(String[]::new))
-                .allowCredentials(corsProperties.isAllowCredentials())
-                .maxAge(corsProperties.getMaxAge());
-    }
+                registry.addMapping("/api/**")
+                                .allowedOrigins(
+                                                corsProperties.getAllowedOrigins().toArray(String[]::new))
+                                .allowedMethods(
+                                                corsProperties.getAllowedMethods().toArray(String[]::new))
+                                .allowedHeaders(
+                                                corsProperties.getAllowedHeaders().toArray(String[]::new))
+                                .allowCredentials(corsProperties.isAllowCredentials())
+                                .maxAge(corsProperties.getMaxAge());
+        }
 }

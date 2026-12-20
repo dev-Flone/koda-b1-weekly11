@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Attachment;
+package com.example.HelpDeskManagementSystem.attachment;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,8 +13,8 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.example.HelpDeskManagementSystem.Exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.Ticket.TicketRepository;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
 
 import lombok.RequiredArgsConstructor;
 

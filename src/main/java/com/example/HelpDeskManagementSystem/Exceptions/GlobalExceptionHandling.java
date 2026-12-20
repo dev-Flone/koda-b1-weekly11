@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Exceptions;
+package com.example.HelpDeskManagementSystem.exceptions;
 
 import java.util.Map;
 import java.util.stream.Collectors;

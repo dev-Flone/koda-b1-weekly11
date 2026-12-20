@@ -1,10 +1,8 @@
-package com.example.HelpDeskManagementSystem.Repositories;
+package com.example.HelpDeskManagementSystem.role;
 
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import com.example.HelpDeskManagementSystem.Entity.RoleEntity;
 
 public interface RoleRepository extends JpaRepository<RoleEntity, Long> {
 

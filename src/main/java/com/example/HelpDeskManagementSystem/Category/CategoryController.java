@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Category;
+package com.example.HelpDeskManagementSystem.category;
 
 import java.util.List;
 

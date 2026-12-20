@@ -1,10 +1,8 @@
-package com.example.HelpDeskManagementSystem.Repositories;
+package com.example.HelpDeskManagementSystem.supportteam;
 
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import com.example.HelpDeskManagementSystem.Entity.SupportTeamEntity;
 
 public interface SupportTeamRepository extends JpaRepository<SupportTeamEntity, Long> {
 
@@ -13,4 +11,8 @@ public interface SupportTeamRepository extends JpaRepository<SupportTeamEntity, 
     boolean existsByCode(String code);
 
     boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByCodeAndIdNot(String code, Long id);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }

@@ -1,6 +1,8 @@
-package com.example.HelpDeskManagementSystem.Entity;
+package com.example.HelpDeskManagementSystem.supportteam;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,53 +10,54 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.example.HelpDeskManagementSystem.category.CategoryEntity;
 
 @Entity
-@Table(name = "support_team_members", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_team_member", columnNames = { "support_team_id", "user_id" })
-})
+@Table(name = "support_teams")
 @Getter
 @Setter
 @NoArgsConstructor
-public class SupportTeamMemberEntity {
+public class SupportTeamEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "support_team_id", nullable = false)
-    private SupportTeamEntity supportTeam;
+    @Column(nullable = false, unique = true, length = 50)
+    private String code;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserEntity user;
+    @Column(nullable = false, length = 150)
+    private String name;
 
-    @Column(name = "member_role", nullable = false, length = 30)
-    private String memberRole;
+    @Column(length = 255)
+    private String description;
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
-    @Column(name = "joined_at", nullable = false, updatable = false)
-    private Instant joinedAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @OneToMany(mappedBy = "supportTeam", fetch = FetchType.LAZY)
+    private Set<SupportTeamMemberEntity> members = new HashSet<>();
+
+    @OneToMany(mappedBy = "supportTeam", fetch = FetchType.LAZY)
+    private Set<CategoryEntity> categories = new HashSet<>();
+
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
-        joinedAt = now;
+        createdAt = now;
         updatedAt = now;
     }
 

@@ -6,7 +6,7 @@ KodaDesk adalah aplikasi RESTful HelpDesk Management System yang dibangun menggu
 
 ### 1. Pengelolaan Tiket (Ticket Management)
 - Membuat, melihat, memperbarui, dan menghapus tiket.
-- Pembuatan report number unik secara otomatis.
+- Pembuatan ticket number unik secara otomatis.
 - Tingkat prioritas tiket: `LOW`, `MEDIUM`, `HIGH`, dan `CRITICAL`.
 - Status tiket: `OPEN`, `IN_PROGRESS`, `RESOLVED`, dan `CLOSED`.
 - Relasi tiket dengan kategori.
@@ -15,7 +15,7 @@ KodaDesk adalah aplikasi RESTful HelpDesk Management System yang dibangun menggu
 ### 2. Pengelolaan Kategori (Category Management)
 - Membuat, melihat, memperbarui, dan menghapus kategori.
 - Validasi data kategori.
-- Penyimpanan data menggunakan in-memory repository.
+- Kategori tersimpan di PostgreSQL dan terhubung ke support team aktif.
 
 ### 3. Pengelolaan Lampiran (Attachment Management)
 - Mengunggah dan mengunduh lampiran tiket.
@@ -29,9 +29,9 @@ KodaDesk adalah aplikasi RESTful HelpDesk Management System yang dibangun menggu
 Format file yang didukung: PDF, PNG, JPG, dan JPEG.
 
 ### 4. Pencarian, Filter, Pengurutan, dan Ekspor
-- Pencarian tiket berdasarkan report number, judul, nama pelapor, dan email pelapor.
+- Pencarian tiket berdasarkan ticket number, judul, nama requester, dan email requester.
 - Filter berdasarkan kategori, prioritas, dan status.
-- Pengurutan berdasarkan judul, prioritas, status, report number, dan tanggal pembuatan.
+- Pengurutan berdasarkan judul, prioritas, status, ticket number, dan tanggal pembuatan.
 - Pengurutan ascending dan descending.
 - Pagination.
 - Ekspor data tiket yang telah difilter ke CSV.
@@ -100,16 +100,18 @@ HelpDeskManagementSystem/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/HelpDeskManagementSystem/
-│   │   │   ├── Aspect/
-│   │   │   ├── Attachment/
-│   │   │   ├── Category/
-│   │   │   ├── Config/
-│   │   │   ├── Exceptions/
-│   │   │   ├── Filter/
-│   │   │   ├── Interceptor/
-│   │   │   ├── Mapper/
-│   │   │   ├── Runner/
-│   │   │   └── Ticket/
+│   │   │   ├── aspect/
+│   │   │   ├── attachment/
+│   │   │   ├── category/
+│   │   │   ├── config/
+│   │   │   ├── exceptions/
+│   │   │   ├── filter/
+│   │   │   ├── interceptor/
+│   │   │   ├── role/
+│   │   │   ├── runner/
+│   │   │   ├── supportteam/
+│   │   │   ├── ticket/
+│   │   │   └── user/
 │   │   └── resources/
 │   └── test/
 ├── storage/
@@ -121,16 +123,18 @@ HelpDeskManagementSystem/
 
 | Package | Tanggung Jawab |
 |---|---|
-| `Aspect` | Monitoring waktu eksekusi service |
-| `Attachment` | Pengelolaan, validasi, dan penyimpanan lampiran |
-| `Category` | Pengelolaan kategori |
-| `Config` | Konfigurasi aplikasi, CORS, storage, dan Scalar |
-| `Exceptions` | Global exception handling dan custom exception |
-| `Filter` | Request logging dan security headers |
-| `Interceptor` | Logging siklus pemrosesan HTTP request |
-| `Mapper` | Mapping entity dan DTO |
-| `Runner` | Informasi saat aplikasi dijalankan |
-| `Ticket` | Pengelolaan tiket, pencarian, pagination, dan ekspor CSV |
+| `aspect` | Monitoring waktu eksekusi service |
+| `attachment` | Pengelolaan, validasi, dan penyimpanan lampiran |
+| `category` | Entity, repository, service, controller, dan DTO kategori |
+| `config` | Konfigurasi aplikasi, CORS, storage, dan Scalar |
+| `exceptions` | Global exception handling dan custom exception |
+| `filter` | Request logging dan security headers |
+| `interceptor` | Logging siklus pemrosesan HTTP request |
+| `role` | Entity, repository, dan service role |
+| `runner` | Informasi saat aplikasi dijalankan |
+| `supportteam` | Entity, repository, dan service support team |
+| `ticket` | Entity, repository, service, controller, pencarian, pagination, dan ekspor CSV |
+| `user` | Entity, repository, dan service user |
 
 ---
 
@@ -167,6 +171,7 @@ cd HelpDeskManagementSystem
 ## Menjalankan Aplikasi
 
 Secara default, aplikasi menggunakan profile `dev`.
+Profile ini memerlukan PostgreSQL yang dapat diakses melalui environment variable `DB_URL`, `DB_USERNAME`, dan `DB_PASSWORD`. Flyway menjalankan migrasi schema saat aplikasi mulai.
 
 Jalankan aplikasi menggunakan Maven:
 
@@ -270,7 +275,7 @@ Seluruh endpoint aplikasi menggunakan base path `/api`.
 | POST | `/api/tickets` | Membuat tiket |
 | GET | `/api/tickets` | Mencari dan melakukan pagination tiket |
 | GET | `/api/tickets/{id}` | Mengambil tiket berdasarkan ID |
-| GET | `/api/tickets/report/{reportNumber}` | Mengambil tiket berdasarkan report number |
+| GET | `/api/tickets/report/{reportNumber}` | Mengambil tiket berdasarkan ticket number |
 | PUT | `/api/tickets/{id}` | Memperbarui tiket |
 | DELETE | `/api/tickets/{id}` | Menghapus tiket |
 | GET | `/api/tickets/export` | Mengekspor tiket ke CSV |
@@ -279,7 +284,7 @@ Seluruh endpoint aplikasi menggunakan base path `/api`.
 
 | Parameter | Deskripsi |
 |---|---|
-| `search` | Pencarian berdasarkan report number, judul, nama pelapor, atau email |
+| `search` | Pencarian berdasarkan ticket number, judul, nama requester, atau email |
 | `categoryId` | Filter berdasarkan ID kategori |
 | `priority` | Filter berdasarkan prioritas tiket |
 | `status` | Filter berdasarkan status tiket |
@@ -294,6 +299,8 @@ Contoh request:
 GET /api/tickets?search=network&priority=HIGH&status=OPEN&page=0&size=10
 ```
 
+Pembuatan tiket memerlukan `categoryId`, `requesterId`, `title`, `description`, dan `priority`.
+
 ### Category Endpoints
 
 | Method | Endpoint | Deskripsi |
@@ -303,6 +310,8 @@ GET /api/tickets?search=network&priority=HIGH&status=OPEN&page=0&size=10
 | GET | `/api/categories/{id}` | Mengambil kategori berdasarkan ID |
 | PUT | `/api/categories/{id}` | Memperbarui kategori |
 | DELETE | `/api/categories/{id}` | Menghapus kategori |
+
+Pembuatan dan pembaruan kategori memerlukan `code`, `name`, dan `supportTeamId`.
 
 ### Attachment Endpoints
 

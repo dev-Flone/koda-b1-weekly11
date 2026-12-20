@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Exceptions;
+package com.example.HelpDeskManagementSystem.exceptions;
 
 public class DuplicateResourceException extends RuntimeException {
     public DuplicateResourceException(String message) {

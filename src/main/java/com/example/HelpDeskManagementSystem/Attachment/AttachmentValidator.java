@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Attachment;
+package com.example.HelpDeskManagementSystem.attachment;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,7 +9,7 @@ import org.apache.tika.Tika;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.example.HelpDeskManagementSystem.Config.StorageProperties;
+import com.example.HelpDeskManagementSystem.config.StorageProperties;
 
 import lombok.RequiredArgsConstructor;
 

@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Config;
+package com.example.HelpDeskManagementSystem.config;
 
 import java.io.IOException;
 import java.nio.file.Files;

@@ -1,6 +1,10 @@
-package com.example.HelpDeskManagementSystem.Entity;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.time.Instant;
+import java.util.Map;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,13 +19,14 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 @Entity
-@Table(name = "ticket_attachments")
+@Table(name = "ticket_histories")
 @Getter
 @Setter
 @NoArgsConstructor
-public class TicketAttachmentEntity {
+public class TicketHistoryEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,33 +37,19 @@ public class TicketAttachmentEntity {
     private TicketEntity ticket;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "comment_id")
-    private TicketCommentEntity comment;
+    @JoinColumn(name = "actor_id")
+    private UserEntity actor;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "uploaded_by", nullable = false)
-    private UserEntity uploadedBy;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "old_values", columnDefinition = "jsonb")
+    private Map<String, Object> oldValues;
 
-    @Column(name = "original_filename", nullable = false, length = 255)
-    private String originalFilename;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "new_values", columnDefinition = "jsonb")
+    private Map<String, Object> newValues;
 
-    @Column(name = "stored_filename", nullable = false, unique = true, length = 255)
-    private String storedFilename;
-
-    @Column(name = "storage_path", nullable = false, length = 500)
-    private String storagePath;
-
-    @Column(name = "content_type", length = 150)
-    private String contentType;
-
-    @Column(name = "file_extension", length = 20)
-    private String fileExtension;
-
-    @Column(name = "file_size", nullable = false)
-    private Long fileSize;
-
-    @Column(length = 128)
-    private String checksum;
+    @Column(columnDefinition = "TEXT")
+    private String description;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -67,4 +58,5 @@ public class TicketAttachmentEntity {
     protected void onCreate() {
         createdAt = Instant.now();
     }
+
 }

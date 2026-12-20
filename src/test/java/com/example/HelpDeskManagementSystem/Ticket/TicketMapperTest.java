@@ -1,60 +1,57 @@
 package com.example.HelpDeskManagementSystem.Ticket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
-import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
-import com.example.HelpDeskManagementSystem.Category.Category;
-import com.example.HelpDeskManagementSystem.Mapper.CategoryMapper;
-import com.example.HelpDeskManagementSystem.Mapper.TicketMapper;
+import com.example.HelpDeskManagementSystem.category.CategoryEntity;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.ticket.CreateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.Priority;
+import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.TicketMapper;
+import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.UpdateTicketRequest;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 class TicketMapperTest {
 
-    private final TicketMapper mapper = new TicketMapper(new CategoryMapper());
+    private final TicketMapper mapper = new TicketMapper();
 
     @Test
-    void toEntityShouldSetOpenStatusAndCreatedAt() {
-        CreateTicketRequest request = new CreateTicketRequest("Internet down", "No connection",
-                "Alex", "alex@example.com", 1L, Priority.HIGH);
-        Category category = new Category(1L, "NETWORK", "Network");
+    void toEntityShouldSetRequesterCategoryAndInitialStatus() {
+        CreateTicketRequest request = new CreateTicketRequest("Internet down", "No connection", 1L, 3L, Priority.HIGH);
+        UserEntity requester = new UserEntity();
+        requester.setId(3L);
+        CategoryEntity category = new CategoryEntity();
+        category.setId(1L);
+        SupportTeamEntity team = new SupportTeamEntity();
+        team.setId(2L);
+        category.setSupportTeam(team);
 
-        Tickets result = mapper.toEntity(request, category);
+        TicketEntity result = mapper.toEntity(request, requester, category);
 
-        assertEquals(TicketStatus.OPEN, result.getStatus());
+        assertEquals(requester, result.getRequester());
         assertEquals(category, result.getCategory());
-        assertNotNull(result.getCreatedAt());
+        assertEquals(team, result.getSupportTeam());
+        assertEquals(TicketStatus.OPEN, result.getStatus());
     }
 
     @Test
-    void toResponseShouldPreserveOriginalCreatedAt() {
-        Instant createdAt = Instant.parse("2026-01-01T12:00:00Z");
-        Tickets ticket = new Tickets(1L, "TKT-12345678", "Title", "Description",
-                "Alex", "alex@example.com", new Category(1L, "NETWORK", "Network"),
-                Priority.HIGH, TicketStatus.OPEN, createdAt);
+    void updateEntityShouldUpdateEditableFields() {
+        TicketEntity ticket = new TicketEntity();
+        CategoryEntity category = new CategoryEntity();
+        SupportTeamEntity team = new SupportTeamEntity();
+        category.setSupportTeam(team);
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated", "Updated description", 2L, Priority.CRITICAL, TicketStatus.IN_PROGRESS);
 
-        TicketResponse result = mapper.toResponse(ticket);
+        mapper.updateEntity(ticket, request, category);
 
-        assertEquals(createdAt, result.createdAt());
-    }
-
-    @Test
-    void updateEntityShouldUpdateMutableTicketFields() {
-        Tickets ticket = new Tickets(1L, "TKT-12345678", "Old", "Old description",
-                "Alex", "alex@example.com", new Category(1L, "OLD", "Old"),
-                Priority.LOW, TicketStatus.OPEN, Instant.parse("2026-01-01T00:00:00Z"));
-        Category newCategory = new Category(2L, "NETWORK", "Network");
-        UpdateTicketRequest request = new UpdateTicketRequest("New", "New description",
-                "Sam", "sam@example.com", 2L, Priority.CRITICAL, TicketStatus.IN_PROGRESS);
-
-        mapper.updateEntity(ticket, request, newCategory);
-
-        assertEquals("New", ticket.getTitle());
-        assertEquals(newCategory, ticket.getCategory());
+        assertEquals("Updated", ticket.getTitle());
+        assertEquals(category, ticket.getCategory());
+        assertEquals(team, ticket.getSupportTeam());
         assertEquals(Priority.CRITICAL, ticket.getPriority());
         assertEquals(TicketStatus.IN_PROGRESS, ticket.getStatus());
-        assertEquals("TKT-12345678", ticket.getReportNumber());
     }
 }

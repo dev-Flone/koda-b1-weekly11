@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Entity;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -10,6 +10,8 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
@@ -17,29 +19,32 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 @Entity
-@Table(name = "support_teams")
+@Table(name = "ticket_comments")
 @Getter
 @Setter
 @NoArgsConstructor
-public class SupportTeamEntity {
+public class TicketCommentEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 50)
-    private String code;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ticket_id", nullable = false)
+    private TicketEntity ticket;
 
-    @Column(nullable = false, length = 150)
-    private String name;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "author_id", nullable = false)
+    private UserEntity author;
 
-    @Column(length = 255)
-    private String description;
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String content;
 
-    @Column(name = "is_active", nullable = false)
-    private boolean active = true;
+    @Column(name = "is_internal", nullable = false)
+    private boolean internal = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -47,11 +52,8 @@ public class SupportTeamEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    @OneToMany(mappedBy = "supportTeam", fetch = FetchType.LAZY)
-    private Set<SupportTeamMemberEntity> members = new HashSet<>();
-
-    @OneToMany(mappedBy = "supportTeam", fetch = FetchType.LAZY)
-    private Set<CategoryEntity> categories = new HashSet<>();
+    @OneToMany(mappedBy = "comment", fetch = FetchType.LAZY)
+    private Set<TicketAttachmentEntity> attachments = new HashSet<>();
 
     @PrePersist
     protected void onCreate() {

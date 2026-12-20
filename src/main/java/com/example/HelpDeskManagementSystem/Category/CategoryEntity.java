@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Entity;
+package com.example.HelpDeskManagementSystem.category;
 
 import java.time.Instant;
 
@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;

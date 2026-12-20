@@ -1,20 +1,26 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface TicketRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    Tickets save(Tickets ticket);
+public interface TicketRepository extends JpaRepository<TicketEntity, Long> {
 
-    Optional<Tickets> findById(Long id);
+    Optional<TicketEntity> findByTicketNumber(String ticketNumber);
 
-    Optional<Tickets> findByReportNumber(String reportNumber);
+    boolean existsByTicketNumber(String ticketNumber);
 
-    List<Tickets> findAll();
+    boolean existsByCategory_Id(Long categoryId);
 
-    boolean existsByReportNumber(String reportNumber);
+    List<TicketEntity> findByRequester_Id(Long requesterId);
 
-    void deleteById(Long id);
+    List<TicketEntity> findByAssignee_Id(Long assigneeId);
+
+    List<TicketEntity> findBySupportTeam_Id(Long supportTeamId);
+
+    List<TicketEntity> findByCategory_Id(Long categoryId);
+
+    List<TicketEntity> findByStatus(TicketStatus status);
 
 }

@@ -1,5 +1,5 @@
 
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.util.List;
 
@@ -8,26 +8,26 @@ import org.springframework.stereotype.Component;
 @Component
 public class TicketCsvExporter {
 
-    public String export(List<Tickets> tickets) {
+    public String export(List<TicketEntity> tickets) {
 
         StringBuilder csv = new StringBuilder();
 
-        csv.append("ID,Report Number,Title,Description,")
-                .append("Reporter Name,Reporter Email,Category,")
+        csv.append("ID,Ticket Number,Title,Description,")
+                .append("Requester Name,Category,Support Team,")
                 .append("Priority,Status,Created At\n");
 
-        for (Tickets ticket : tickets) {
+        for (TicketEntity ticket : tickets) {
 
             csv.append(ticket.getId()).append(",")
-                    .append(escape(ticket.getReportNumber())).append(",")
+                    .append(escape(ticket.getTicketNumber())).append(",")
                     .append(escape(ticket.getTitle())).append(",")
                     .append(escape(ticket.getDescription())).append(",")
-                    .append(escape(ticket.getReporterName())).append(",")
-                    .append(escape(ticket.getReporterEmail())).append(",")
+                    .append(escape(ticket.getRequester() == null ? null : ticket.getRequester().getFullName())).append(",")
                     .append(escape(
-                            ticket.getCategory() == null
-                                    ? ""
-                                    : ticket.getCategory().getName()))
+                            ticket.getCategory() == null ? "" : ticket.getCategory().getName()))
+                    .append(",")
+                    .append(escape(
+                            ticket.getSupportTeam() == null ? "" : ticket.getSupportTeam().getName()))
                     .append(",")
                     .append(escape(
                             ticket.getPriority() == null

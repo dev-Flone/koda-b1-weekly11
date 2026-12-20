@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Attachment;
+package com.example.HelpDeskManagementSystem.attachment;
 
 import java.util.List;
 import java.util.Optional;

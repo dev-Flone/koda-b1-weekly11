@@ -34,3 +34,8 @@ build/
 
 # Storage Attachment
 /storage
+
+# Environment variables
+.env
+.env.*
+!.env.example

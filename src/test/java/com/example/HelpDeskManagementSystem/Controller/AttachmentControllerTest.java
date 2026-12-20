@@ -30,67 +30,68 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.example.HelpDeskManagementSystem.Attachment.AttachmentController;
-import com.example.HelpDeskManagementSystem.Attachment.AttachmentDownload;
-import com.example.HelpDeskManagementSystem.Attachment.AttachmentResponse;
-import com.example.HelpDeskManagementSystem.Attachment.AttachmentService;
-import com.example.HelpDeskManagementSystem.Exceptions.GlobalExceptionHandling;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentController;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentDownload;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentResponse;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentService;
+import com.example.HelpDeskManagementSystem.exceptions.GlobalExceptionHandling;
 
 @ExtendWith(MockitoExtension.class)
 class AttachmentControllerTest {
-    @Mock
-    AttachmentService service;
-    private MockMvc mockMvc;
-    @TempDir
-    Path tempDir;
+        @Mock
+        AttachmentService service;
+        private MockMvc mockMvc;
+        @TempDir
+        Path tempDir;
 
-    @BeforeEach
-    void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AttachmentController(service))
-                .setControllerAdvice(new GlobalExceptionHandling())
-                .build();
-    }
+        @BeforeEach
+        void setUp() {
+                mockMvc = MockMvcBuilders.standaloneSetup(new AttachmentController(service))
+                                .setControllerAdvice(new GlobalExceptionHandling())
+                                .build();
+        }
 
-    @Test
-    void uploadShouldReturn201() throws Exception {
-        when(service.upload(eq(7L), any()))
-                .thenReturn(new AttachmentResponse(1L, 7L, "report.pdf",
-                        "application/pdf", 12L, Instant.parse("2026-01-01T00:00:00Z")));
-        MockMultipartFile file = new MockMultipartFile("file", "report.pdf",
-                "application/pdf", "%PDF-1.4 test".getBytes(StandardCharsets.UTF_8));
+        @Test
+        void uploadShouldReturn201() throws Exception {
+                when(service.upload(eq(7L), any()))
+                                .thenReturn(new AttachmentResponse(1L, 7L, "report.pdf",
+                                                "application/pdf", 12L, Instant.parse("2026-01-01T00:00:00Z")));
+                MockMultipartFile file = new MockMultipartFile("file", "report.pdf",
+                                "application/pdf", "%PDF-1.4 test".getBytes(StandardCharsets.UTF_8));
 
-        mockMvc.perform(multipart("/api/tickets/7/attachments").file(file))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.originalFilename").value("report.pdf"));
-    }
+                mockMvc.perform(multipart("/api/tickets/7/attachments").file(file))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.id").value(1))
+                                .andExpect(jsonPath("$.originalFilename").value("report.pdf"));
+        }
 
-    @Test
-    void findByTicketShouldReturnAttachmentList() throws Exception {
-        when(service.findByTicketId(7L)).thenReturn(List.of(
-                new AttachmentResponse(1L, 7L, "report.pdf", "application/pdf", 12L, Instant.now())));
-        mockMvc.perform(get("/api/tickets/7/attachments"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
-    }
+        @Test
+        void findByTicketShouldReturnAttachmentList() throws Exception {
+                when(service.findByTicketId(7L)).thenReturn(List.of(
+                                new AttachmentResponse(1L, 7L, "report.pdf", "application/pdf", 12L, Instant.now())));
+                mockMvc.perform(get("/api/tickets/7/attachments"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1));
+        }
 
-    @Test
-    void downloadShouldReturnFileAndHeaders() throws Exception {
-        Path file = tempDir.resolve("report.pdf");
-        Files.writeString(file, "%PDF-1.4 test");
-        when(service.download(1L)).thenReturn(new AttachmentDownload(
-                new FileSystemResource(file), "report.pdf", "application/pdf", Files.size(file)));
+        @Test
+        void downloadShouldReturnFileAndHeaders() throws Exception {
+                Path file = tempDir.resolve("report.pdf");
+                Files.writeString(file, "%PDF-1.4 test");
+                when(service.download(1L)).thenReturn(new AttachmentDownload(
+                                new FileSystemResource(file), "report.pdf", "application/pdf", Files.size(file)));
 
-        mockMvc.perform(get("/api/attachments/1/download"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
-                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("report.pdf")));
-    }
+                mockMvc.perform(get("/api/attachments/1/download"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                                .andExpect(header().string("Content-Disposition",
+                                                org.hamcrest.Matchers.containsString("report.pdf")));
+        }
 
-    @Test
-    void deleteShouldReturn204() throws Exception {
-        mockMvc.perform(delete("/api/attachments/1"))
-                .andExpect(status().isNoContent());
-        verify(service).delete(1L);
-    }
+        @Test
+        void deleteShouldReturn204() throws Exception {
+                mockMvc.perform(delete("/api/attachments/1"))
+                                .andExpect(status().isNoContent());
+                verify(service).delete(1L);
+        }
 }

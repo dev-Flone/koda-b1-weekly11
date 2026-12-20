@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 /**
  * TicketStatus
@@ -6,6 +6,8 @@ package com.example.HelpDeskManagementSystem.Ticket;
 public enum TicketStatus {
     OPEN,
     IN_PROGRESS,
+    PENDING,
     RESOLVED,
-    CLOSED
+    CLOSED,
+    CANCELLED
 }

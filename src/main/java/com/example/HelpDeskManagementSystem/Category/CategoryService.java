@@ -1,88 +1,83 @@
-package com.example.HelpDeskManagementSystem.Category;
+package com.example.HelpDeskManagementSystem.category;
 
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import com.example.HelpDeskManagementSystem.Exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.Mapper.CategoryMapper;
-import com.example.HelpDeskManagementSystem.Ticket.TicketRepository;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamRepository;
+import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
 
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final SupportTeamRepository teamRepository;
     private final TicketRepository ticketRepository;
     private final CategoryMapper mapper;
 
-    // Create
+    @Transactional
     public CategoryResponse createCategory(CreateCategoryRequest request) {
+        if (categoryRepository.existsByCode(request.code().trim())) {
+            throw new IllegalArgumentException("Category code already exists: " + request.code());
+        }
 
-        if (categoryRepository.existsByName(request.name()))
-            throw new IllegalArgumentException("Category already exists: " + request.name());
-
-        Category category = mapper.toEntity(request);
-
-        Category savedCategory = categoryRepository.save(category);
-
-        return mapper.toResponse(savedCategory);
-
+        SupportTeamEntity team = findActiveTeam(request.supportTeamId());
+        CategoryEntity category = mapper.toEntity(request);
+        category.setSupportTeam(team);
+        category.setActive(true);
+        return mapper.toResponse(categoryRepository.save(category));
     }
 
-    // Find by Id
     public CategoryResponse findCategoryById(Long id) {
-
-        Category category = categoryRepository.findById(id)
+        return categoryRepository.findById(id)
+                .map(mapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + id));
-
-        return mapper.toResponse(category);
-
     }
 
-    // Find All
     public List<CategoryResponse> findAll() {
-
         return categoryRepository.findAll()
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
-
     }
 
-    // Update
+    @Transactional
     public CategoryResponse updateCategory(Long id, UpdateCategoryRequest request) {
-
-        Category category = categoryRepository.findById(id)
+        CategoryEntity category = categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + id));
+        if (categoryRepository.existsByCodeAndIdNot(request.code().trim(), id)) {
+            throw new IllegalArgumentException("Category code already exists: " + request.code());
+        }
 
-        if (categoryRepository.existsByNameAndIdNot(request.name(), id))
-            throw new IllegalArgumentException("Category already exists: " + request.name());
-
+        category.setSupportTeam(findActiveTeam(request.supportTeamId()));
         mapper.updateEntity(category, request);
-
-        Category updateCategory = categoryRepository.save(category);
-
-        return mapper.toResponse(updateCategory);
-
+        return mapper.toResponse(categoryRepository.save(category));
     }
 
-    // Delete
+    @Transactional
     public void deleteCategory(Long id) {
-
-        Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + id));
-
-        boolean isUsed = ticketRepository.findAll()
-                .stream()
-                .anyMatch(ticket -> ticket.getCategory().getId().equals(category.getId()));
-
-        if (isUsed)
+        if (!categoryRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Category not found with ID: " + id);
+        }
+        if (ticketRepository.existsByCategory_Id(id)) {
             throw new IllegalArgumentException("Cannot delete category because it is being used by tickets");
-
+        }
         categoryRepository.deleteById(id);
+    }
 
+    private SupportTeamEntity findActiveTeam(Long teamId) {
+        SupportTeamEntity team = teamRepository.findById(teamId)
+                .orElseThrow(() -> new ResourceNotFoundException("Support team not found with ID: " + teamId));
+        if (!team.isActive()) {
+            throw new IllegalStateException("Cannot assign category to an inactive support team");
+        }
+        return team;
     }
 }

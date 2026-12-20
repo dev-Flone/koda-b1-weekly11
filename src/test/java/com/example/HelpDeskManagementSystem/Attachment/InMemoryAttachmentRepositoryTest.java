@@ -8,6 +8,9 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
+import com.example.HelpDeskManagementSystem.attachment.Attachment;
+import com.example.HelpDeskManagementSystem.attachment.InMemoryAttachmentRepository;
+
 class InMemoryAttachmentRepositoryTest {
 
     @Test

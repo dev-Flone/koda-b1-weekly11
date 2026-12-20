@@ -1,15 +1,15 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 public record TicketSearchRequest(
 
-        String search,
-        Long categoryId,
-        Priority priority,
-        TicketStatus status,
-        String sortBy,
-        String direction,
-        Integer page,
-        Integer size
+                String search,
+                Long categoryId,
+                Priority priority,
+                TicketStatus status,
+                String sortBy,
+                String direction,
+                Integer page,
+                Integer size
 
 ) {
 

@@ -24,101 +24,101 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-import com.example.HelpDeskManagementSystem.Category.CategoryController;
-import com.example.HelpDeskManagementSystem.Category.CategoryResponse;
-import com.example.HelpDeskManagementSystem.Category.CategoryService;
-import com.example.HelpDeskManagementSystem.Category.CreateCategoryRequest;
-import com.example.HelpDeskManagementSystem.Category.UpdateCategoryRequest;
-import com.example.HelpDeskManagementSystem.Exceptions.GlobalExceptionHandling;
-import com.example.HelpDeskManagementSystem.Exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.category.CategoryController;
+import com.example.HelpDeskManagementSystem.category.CategoryResponse;
+import com.example.HelpDeskManagementSystem.category.CategoryService;
+import com.example.HelpDeskManagementSystem.category.CreateCategoryRequest;
+import com.example.HelpDeskManagementSystem.category.UpdateCategoryRequest;
+import com.example.HelpDeskManagementSystem.exceptions.GlobalExceptionHandling;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class CategoryControllerTest {
-    @Mock
-    CategoryService service;
-    private MockMvc mockMvc;
+        @Mock
+        CategoryService service;
+        private MockMvc mockMvc;
 
-    @BeforeEach
-    void setUp() {
-        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
-        validator.afterPropertiesSet();
-        mockMvc = MockMvcBuilders.standaloneSetup(new CategoryController(service))
-                .setControllerAdvice(new GlobalExceptionHandling())
-                .setValidator(validator)
-                .build();
-    }
+        @BeforeEach
+        void setUp() {
+                LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+                validator.afterPropertiesSet();
+                mockMvc = MockMvcBuilders.standaloneSetup(new CategoryController(service))
+                                .setControllerAdvice(new GlobalExceptionHandling())
+                                .setValidator(validator)
+                                .build();
+        }
 
-    @Test
-    void createShouldReturn201() throws Exception {
-        when(service.createCategory(any(CreateCategoryRequest.class)))
-                .thenReturn(new CategoryResponse(3L, "NETWORK", "Network issues"));
-        mockMvc.perform(post("/api/categories")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"name":"NETWORK","description":"Network issues"}
-                        """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(3))
-                .andExpect(jsonPath("$.name").value("NETWORK"));
-    }
+        @Test
+        void createShouldReturn201() throws Exception {
+                when(service.createCategory(any(CreateCategoryRequest.class)))
+                                .thenReturn(new CategoryResponse(3L, "NETWORK", "Network", "Network issues", 1L, "IT Support"));
+                mockMvc.perform(post("/api/categories")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"code":"NETWORK","name":"Network","description":"Network issues","supportTeamId":1}
+                                                """))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.id").value(3))
+                                .andExpect(jsonPath("$.name").value("Network"));
+        }
 
-    @Test
-    void createShouldReturn400ForBlankName() throws Exception {
-        mockMvc.perform(post("/api/categories")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"name":" ","description":"Network issues"}
-                        """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Validation Error"));
-        verify(service, never()).createCategory(any());
-    }
+        @Test
+        void createShouldReturn400ForBlankName() throws Exception {
+                mockMvc.perform(post("/api/categories")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"code":"NETWORK","name":" ","description":"Network issues","supportTeamId":1}
+                                                """))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.title").value("Validation Error"));
+                verify(service, never()).createCategory(any());
+        }
 
-    @Test
-    void findAllShouldReturnCategories() throws Exception {
-        when(service.findAll()).thenReturn(List.of(
-                new CategoryResponse(1L, "NETWORK", "Network"),
-                new CategoryResponse(2L, "HARDWARE", "Hardware")));
-        mockMvc.perform(get("/api/categories"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
-    }
+        @Test
+        void findAllShouldReturnCategories() throws Exception {
+                when(service.findAll()).thenReturn(List.of(
+                                new CategoryResponse(1L, "NETWORK", "Network", null, 1L, "IT Support"),
+                                new CategoryResponse(2L, "HARDWARE", "Hardware", null, 1L, "IT Support")));
+                mockMvc.perform(get("/api/categories"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(2));
+        }
 
-    @Test
-    void findByIdShouldReturnCategory() throws Exception {
-        when(service.findCategoryById(1L))
-                .thenReturn(new CategoryResponse(1L, "NETWORK", "Network"));
-        mockMvc.perform(get("/api/categories/1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("NETWORK"));
-    }
+        @Test
+        void findByIdShouldReturnCategory() throws Exception {
+                when(service.findCategoryById(1L))
+                                .thenReturn(new CategoryResponse(1L, "NETWORK", "Network", null, 1L, "IT Support"));
+                mockMvc.perform(get("/api/categories/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("Network"));
+        }
 
-    @Test
-    void findByIdShouldReturn404WhenMissing() throws Exception {
-        when(service.findCategoryById(404L))
-                .thenThrow(new ResourceNotFoundException("Category not found"));
-        mockMvc.perform(get("/api/categories/404"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.title").value("Resource Not Found"));
-    }
+        @Test
+        void findByIdShouldReturn404WhenMissing() throws Exception {
+                when(service.findCategoryById(404L))
+                                .thenThrow(new ResourceNotFoundException("Category not found"));
+                mockMvc.perform(get("/api/categories/404"))
+                                .andExpect(status().isNotFound())
+                                .andExpect(jsonPath("$.title").value("Resource Not Found"));
+        }
 
-    @Test
-    void updateShouldReturn200() throws Exception {
-        when(service.updateCategory(eq(1L), any(UpdateCategoryRequest.class)))
-                .thenReturn(new CategoryResponse(1L, "HARDWARE", "Hardware"));
-        mockMvc.perform(put("/api/categories/1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"name":"HARDWARE","description":"Hardware"}
-                        """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("HARDWARE"));
-    }
+        @Test
+        void updateShouldReturn200() throws Exception {
+                when(service.updateCategory(eq(1L), any(UpdateCategoryRequest.class)))
+                                .thenReturn(new CategoryResponse(1L, "HARDWARE", "Hardware", null, 1L, "IT Support"));
+                mockMvc.perform(put("/api/categories/1")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"code":"HARDWARE","name":"Hardware","description":"Hardware","supportTeamId":1}
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.name").value("Hardware"));
+        }
 
-    @Test
-    void deleteShouldReturn204() throws Exception {
-        mockMvc.perform(delete("/api/categories/1"))
-                .andExpect(status().isNoContent());
-        verify(service).deleteCategory(1L);
-    }
+        @Test
+        void deleteShouldReturn204() throws Exception {
+                mockMvc.perform(delete("/api/categories/1"))
+                                .andExpect(status().isNoContent());
+                verify(service).deleteCategory(1L);
+        }
 }

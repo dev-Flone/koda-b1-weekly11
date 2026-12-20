@@ -6,8 +6,10 @@ Accept: application/json
 Content-Type: application/json
 
 {
+    "code": "DEMO-NETWORK",
     "name": "Test 2",
-    "description": "Testing 002"
+    "description": "Testing 002",
+    "supportTeamId": 1
 }
 
 ### Find All

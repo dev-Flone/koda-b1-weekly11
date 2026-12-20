@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Entity;
+package com.example.HelpDeskManagementSystem.user;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -19,6 +19,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.example.HelpDeskManagementSystem.role.RoleEntity;
 
 @Entity
 @Table(name = "users")

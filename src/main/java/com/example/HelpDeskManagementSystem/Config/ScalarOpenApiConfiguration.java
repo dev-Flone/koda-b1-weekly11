@@ -1,5 +1,5 @@
 
-package com.example.HelpDeskManagementSystem.Config;
+package com.example.HelpDeskManagementSystem.config;
 
 import java.util.Set;
 

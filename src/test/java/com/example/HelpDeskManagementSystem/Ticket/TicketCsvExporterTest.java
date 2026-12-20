@@ -2,34 +2,42 @@ package com.example.HelpDeskManagementSystem.Ticket;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.example.HelpDeskManagementSystem.Category.Category;
+import com.example.HelpDeskManagementSystem.ticket.Priority;
+import com.example.HelpDeskManagementSystem.ticket.TicketCsvExporter;
+import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
 
 class TicketCsvExporterTest {
+
     private final TicketCsvExporter exporter = new TicketCsvExporter();
 
     @Test
-    void exportShouldIncludeHeaderAndTicketFields() {
-        Tickets ticket = new Tickets(1L, "TKT-12345678", "Printer issue", "Printer is offline",
-                "Alex", "alex@example.com", new Category(2L, "HARDWARE", "Hardware"),
-                Priority.MEDIUM, TicketStatus.OPEN, Instant.parse("2026-01-01T00:00:00Z"));
+    void exportShouldIncludeTicketFields() {
+        TicketEntity ticket = new TicketEntity();
+        ticket.setId(1L);
+        ticket.setTicketNumber("TKT-12345678");
+        ticket.setTitle("Printer issue");
+        ticket.setDescription("Printer is offline");
+        ticket.setPriority(Priority.MEDIUM);
+        ticket.setStatus(TicketStatus.OPEN);
 
         String csv = exporter.export(List.of(ticket));
 
-        assertTrue(csv.startsWith("ID,Report Number,Title,Description"));
+        assertTrue(csv.startsWith("ID,Ticket Number,Title,Description"));
         assertTrue(csv.contains("\"Printer issue\""));
-        assertTrue(csv.contains("\"HARDWARE\""));
+        assertTrue(csv.contains("\"OPEN\""));
     }
 
     @Test
     void exportShouldEscapeQuotesAndPreventFormulaInjection() {
-        Tickets ticket = new Tickets(1L, "TKT-12345678", "=HYPERLINK(\"https://bad.test\")",
-                "Description", "Alex", "alex@example.com", null,
-                Priority.HIGH, TicketStatus.OPEN, null);
+        TicketEntity ticket = new TicketEntity();
+        ticket.setId(1L);
+        ticket.setTicketNumber("TKT-12345678");
+        ticket.setTitle("=HYPERLINK(\"https://bad.test\")");
 
         String csv = exporter.export(List.of(ticket));
 
@@ -38,8 +46,9 @@ class TicketCsvExporterTest {
 
     @Test
     void exportShouldHandleNullOptionalFields() {
-        Tickets ticket = new Tickets(1L, "TKT-12345678", "Title", "Description",
-                "Alex", "alex@example.com", null, null, null, null);
+        TicketEntity ticket = new TicketEntity();
+        ticket.setId(1L);
+        ticket.setTicketNumber("TKT-12345678");
 
         String csv = exporter.export(List.of(ticket));
 

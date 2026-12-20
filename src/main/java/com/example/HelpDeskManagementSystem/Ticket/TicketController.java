@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.nio.charset.StandardCharsets;
 
@@ -27,7 +27,7 @@ public class TicketController {
     private final TicketService service;
 
     // Create
-    @PostMapping()
+    @PostMapping
     public ResponseEntity<TicketResponse> createTicket(@Valid @RequestBody CreateTicketRequest request) {
 
         TicketResponse response = service.createTicket(request);
@@ -103,7 +103,7 @@ public class TicketController {
                 page,
                 size);
 
-        return ResponseEntity.ok(service.searchTIcket(request));
+        return ResponseEntity.ok(service.searchTickets(request));
     }
 
     // Export CSV
@@ -131,7 +131,7 @@ public class TicketController {
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"tickets.csv")
+                        "attachment; filename=\"tickets.csv\"")
                 .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 

@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +8,8 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.stereotype.Repository;
+
+import com.example.HelpDeskManagementSystem.entity.TicketEntity;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -79,6 +81,12 @@ public class InMemoryTicketRepository implements TicketRepository {
     @Override
     public void deleteById(Long id) {
         tickets.remove(id);
+    }
+
+    @Override
+    public TicketEntity save(TicketEntity ticket) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'save'");
     }
 
 }

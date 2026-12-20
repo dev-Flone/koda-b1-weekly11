@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Interceptor;
+package com.example.HelpDeskManagementSystem.interceptor;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;

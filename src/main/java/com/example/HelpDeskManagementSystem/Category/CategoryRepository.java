@@ -1,20 +1,22 @@
-package com.example.HelpDeskManagementSystem.Category;
+package com.example.HelpDeskManagementSystem.category;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface CategoryRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    Category save(Category category);
+public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> {
 
-    Optional<Category> findById(Long id);
+    Optional<CategoryEntity> findByCode(String code);
 
-    List<Category> findAll();
+    boolean existsByCode(String code);
 
-    boolean existsByName(String name);
+    boolean existsByCodeAndIdNot(String code, Long id);
 
-    boolean existsByNameAndIdNot(String name, Long id);
+    boolean existsBySupportTeamId(Long supportTeamId);
 
-    void deleteById(Long id);
+    List<CategoryEntity> findBySupportTeamId(Long supportTeamId);
+
+    List<CategoryEntity> findByActiveTrue();
 
 }

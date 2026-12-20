@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.util.Comparator;
 import java.util.List;
@@ -7,11 +7,13 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import com.example.HelpDeskManagementSystem.Category.Category;
-import com.example.HelpDeskManagementSystem.Category.CategoryRepository;
-import com.example.HelpDeskManagementSystem.Exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.Mapper.TicketMapper;
+import com.example.HelpDeskManagementSystem.category.CategoryEntity;
+import com.example.HelpDeskManagementSystem.category.CategoryRepository;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
+import com.example.HelpDeskManagementSystem.user.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,49 +21,50 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class TicketService {
 
     private final TicketRepository ticketRepository;
     private final CategoryRepository categoryRepository;
+    private final UserRepository userRepository;
     private final TicketCsvExporter csvExporter;
     private final TicketMapper mapper;
 
-    // Create
+    @Transactional
     public TicketResponse createTicket(CreateTicketRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Ticket request cannot be null");
+        }
 
-        Category category = findCategory(request.categoryId());
+        UserEntity requester = userRepository.findById(request.requesterId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Requester not found with ID: " + request.requesterId()));
+        if (!requester.isActive()) {
+            throw new IllegalStateException("Inactive user cannot create ticket");
+        }
 
-        Tickets ticket = mapper.toEntity(request, category);
+        CategoryEntity category = findCategory(request.categoryId());
+        if (!category.isActive() || category.getSupportTeam() == null || !category.getSupportTeam().isActive()) {
+            throw new IllegalStateException("Category or its support team is unavailable");
+        }
 
-        ticket.setReportNumber(generateReportNumber());
-
-        Tickets saveTicket = ticketRepository.save(ticket);
-
-        return mapper.toResponse(saveTicket);
-
+        TicketEntity ticket = mapper.toEntity(request, requester, category);
+        ticket.setTicketNumber(generateTicketNumber());
+        return mapper.toResponse(ticketRepository.save(ticket));
     }
 
-    // Find By Id
     public TicketResponse findById(Long id) {
-
-        Tickets ticket = ticketRepository.findById(id)
+        return ticketRepository.findById(id)
+                .map(mapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + id));
-
-        return mapper.toResponse(ticket);
-
     }
 
-    // Find By Report Number
-    public TicketResponse findByReportNumber(String reportNumber) {
-
-        Tickets ticket = ticketRepository.findByReportNumber(reportNumber).orElseThrow(
-                () -> new ResourceNotFoundException("Ticket not found with report number " + reportNumber));
-
-        return mapper.toResponse(ticket);
-
+    public TicketResponse findByReportNumber(String ticketNumber) {
+        return ticketRepository.findByTicketNumber(ticketNumber)
+                .map(mapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with number: " + ticketNumber));
     }
 
-    // Find All
     public List<TicketResponse> findAll() {
         return ticketRepository.findAll()
                 .stream()
@@ -69,50 +72,48 @@ public class TicketService {
                 .toList();
     }
 
-    // Update
+    @Transactional
     public TicketResponse updateTicket(Long id, UpdateTicketRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Ticket update request cannot be null");
+        }
 
-        Tickets ticket = ticketRepository.findById(id)
+        TicketEntity ticket = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + id));
-
-        Category category = findCategory(request.categoryId());
+        CategoryEntity category = findCategory(request.categoryId());
+        if (!category.isActive() || category.getSupportTeam() == null || !category.getSupportTeam().isActive()) {
+            throw new IllegalStateException("Category or its support team is unavailable");
+        }
 
         mapper.updateEntity(ticket, request, category);
-
-        Tickets updatedTicket = ticketRepository.save(ticket);
-
-        return mapper.toResponse(updatedTicket);
-
+        return mapper.toResponse(ticketRepository.save(ticket));
     }
 
-    // Delete
+    @Transactional
     public void deleteTicket(Long id) {
-
-        ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + id));
-
+        if (!ticketRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Ticket not found with ID: " + id);
+        }
         ticketRepository.deleteById(id);
-
     }
 
-    // Pagination, Filter, & Search
-    public TicketPageResponse searchTIcket(TicketSearchRequest request) {
-
+    public TicketPageResponse searchTickets(TicketSearchRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Ticket search request cannot be null");
+        }
         int page = request.page() == null ? 0 : request.page();
         int size = request.size() == null ? 10 : request.size();
-
-        if (page < 0)
-            throw new IllegalArgumentException("Page cannot be negatie");
-
-        if (size < 1 || size > 100)
+        if (page < 0) {
+            throw new IllegalArgumentException("Page cannot be negative");
+        }
+        if (size < 1 || size > 100) {
             throw new IllegalArgumentException("Size must be between 1 and 100");
+        }
 
-        List<Tickets> filteredTickets = getFilteredAndSortedTickets(request);
-
+        List<TicketEntity> filteredTickets = getFilteredAndSortedTickets(request);
         long totalElements = filteredTickets.size();
         int totalPages = (int) Math.ceil((double) totalElements / size);
         long offset = (long) page * size;
-
         List<TicketResponse> items = filteredTickets.stream()
                 .skip(offset)
                 .limit(size)
@@ -125,145 +126,87 @@ public class TicketService {
                 size,
                 totalElements,
                 totalPages,
-                page + 1 < totalPages,
+                page < totalPages - 1,
                 page > 0 && page < totalPages);
-
-        // // Search
-
     }
 
-    // Csv Exporter
     public String exportTickets(TicketSearchRequest request) {
-
-        // Reuse search and filtering logic
-        List<Tickets> tickets = getFilteredAndSortedTickets(request);
-
+        List<TicketEntity> tickets = getFilteredAndSortedTickets(request);
         log.info("Exporting {} tickets to CSV", tickets.size());
-
         return csvExporter.export(tickets);
     }
 
-    // Shared Search, Filter, & Sort
-    private List<Tickets> getFilteredAndSortedTickets(TicketSearchRequest request) {
-
-        // log.info("Ticket query: search={}, category={}, priority={}, status={},
-        // sortBy={}, direction={}",
-        // request.search(),
-        // request.categoryId(),
-        // request.priority(),
-        // request.status(),
-        // request.sortBy(),
-        // request.direction());
-
-        Stream<Tickets> stream = ticketRepository.findAll().stream();
-
-        // Search
+    private List<TicketEntity> getFilteredAndSortedTickets(TicketSearchRequest request) {
+        Stream<TicketEntity> stream = ticketRepository.findAll().stream();
         if (request.search() != null && !request.search().isBlank()) {
-
             String keyword = request.search().toLowerCase(Locale.ROOT);
-
-            stream = stream.filter(ticket -> contains(ticket.getReportNumber(), keyword)
+            stream = stream.filter(ticket -> contains(ticket.getTicketNumber(), keyword)
                     || contains(ticket.getTitle(), keyword)
-                    || contains(ticket.getReporterName(), keyword)
-                    || contains(ticket.getReporterEmail(), keyword));
+                    || contains(ticket.getRequester() == null ? null : ticket.getRequester().getFullName(), keyword)
+                    || contains(ticket.getRequester() == null ? null : ticket.getRequester().getEmail(), keyword));
         }
-
-        // Category Filter
         if (request.categoryId() != null) {
-
             stream = stream.filter(ticket -> ticket.getCategory() != null
-                    && ticket.getCategory().getId().equals(request.categoryId()));
+                    && request.categoryId().equals(ticket.getCategory().getId()));
         }
-
-        // Priority Filter
         if (request.priority() != null) {
-
             stream = stream.filter(ticket -> ticket.getPriority() == request.priority());
         }
-
-        // Status Filter
         if (request.status() != null) {
             stream = stream.filter(ticket -> ticket.getStatus() == request.status());
         }
 
-        // Sorting
-        Comparator<Tickets> comparator = getComparator(request.sortBy());
-
+        Comparator<TicketEntity> comparator = getComparator(request.sortBy());
         String direction = request.direction() == null ? "DESC" : request.direction().toUpperCase(Locale.ROOT);
-
-        if (!direction.equals("ASC") && !direction.equals("DESC"))
+        if (!direction.equals("ASC") && !direction.equals("DESC")) {
             throw new IllegalArgumentException("Direction must be ASC or DESC");
-
+        }
         if (direction.equals("DESC")) {
             comparator = comparator.reversed();
         }
-
-        List<Tickets> result = stream.sorted(comparator).toList();
-
-        // log.info("Tickets after search and filtering: {}", result.size());
-
-        return result;
+        return stream.sorted(comparator).toList();
     }
 
-    // Search
-
-    // Helper Method
-    private Category findCategory(Long categoryId) {
-
-        return categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + categoryId));
-
-    }
-
-    private String generateReportNumber() {
-
-        String reportNumber;
-
+    private String generateTicketNumber() {
+        String ticketNumber;
         do {
-            reportNumber = "TKT-" + UUID.randomUUID()
+            ticketNumber = "TKT-" + UUID.randomUUID()
                     .toString()
                     .replace("-", "")
                     .substring(0, 8)
-                    .toUpperCase();
+                    .toUpperCase(Locale.ROOT);
+        } while (ticketRepository.existsByTicketNumber(ticketNumber));
+        return ticketNumber;
+    }
 
-        } while (ticketRepository.existsByReportNumber(reportNumber));
-
-        return reportNumber;
-
+    private CategoryEntity findCategory(Long categoryId) {
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + categoryId));
     }
 
     private boolean contains(String value, String keyword) {
-
         return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 
-    private Comparator<Tickets> getComparator(String sortBy) {
-
+    private Comparator<TicketEntity> getComparator(String sortBy) {
         String field = sortBy == null ? "createdAt" : sortBy;
-
         return switch (field) {
             case "title" -> Comparator.comparing(
-                    Tickets::getTitle,
+                    TicketEntity::getTitle,
                     Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-
             case "priority" -> Comparator.comparing(
-                    Tickets::getPriority,
+                    TicketEntity::getPriority,
                     Comparator.nullsLast(Comparator.naturalOrder()));
-
             case "status" -> Comparator.comparing(
-                    Tickets::getStatus,
+                    TicketEntity::getStatus,
                     Comparator.nullsLast(Comparator.naturalOrder()));
-
-            case "reportNumber" -> Comparator.comparing(
-                    Tickets::getReportNumber,
+            case "ticketNumber", "reportNumber" -> Comparator.comparing(
+                    TicketEntity::getTicketNumber,
                     Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-
             case "createdAt" -> Comparator.comparing(
-                    Tickets::getCreatedAt,
+                    TicketEntity::getCreatedAt,
                     Comparator.nullsLast(Comparator.naturalOrder()));
-
             default -> throw new IllegalArgumentException("Unsupported sort field " + field);
         };
     }
-
 }

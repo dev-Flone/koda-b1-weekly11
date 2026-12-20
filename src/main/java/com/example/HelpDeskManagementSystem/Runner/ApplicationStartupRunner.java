@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Runner;
+package com.example.HelpDeskManagementSystem.runner;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;

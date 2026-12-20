@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Attachment;
+package com.example.HelpDeskManagementSystem.attachment;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

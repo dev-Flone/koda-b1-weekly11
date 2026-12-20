@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Enum;
+package com.example.HelpDeskManagementSystem.ticket;
 
 public enum TicketType {
     INCIDENT,

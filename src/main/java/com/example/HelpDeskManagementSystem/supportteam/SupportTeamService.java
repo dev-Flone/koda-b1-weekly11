@@ -1,0 +1,103 @@
+package com.example.HelpDeskManagementSystem.supportteam;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class SupportTeamService {
+
+    private final SupportTeamRepository teamRepository;
+
+    public List<SupportTeamEntity> findAll() {
+        return teamRepository.findAll();
+    }
+
+    public List<SupportTeamEntity> findAllActive() {
+        return teamRepository.findAll()
+                .stream()
+                .filter(SupportTeamEntity::isActive)
+                .toList();
+    }
+
+    public SupportTeamEntity findById(Long id) {
+        return teamRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Support team not found"));
+    }
+
+    public SupportTeamEntity findByCode(String code) {
+        return teamRepository.findByCode(code)
+                .orElseThrow(() -> new EntityNotFoundException("Support team not found"));
+    }
+
+    @Transactional
+    public SupportTeamEntity create(SupportTeamEntity team) {
+
+        validateTeam(team);
+
+        if (teamRepository.existsByCode(team.getCode()))
+            throw new IllegalArgumentException("Support team code already exists");
+
+        if (teamRepository.existsByNameIgnoreCase(team.getName()))
+            throw new IllegalArgumentException("Support team name already exists");
+
+        team.setActive(true);
+
+        return teamRepository.save(team);
+    }
+
+    @Transactional
+    public SupportTeamEntity update(Long id, SupportTeamEntity updatedTeam) {
+
+        SupportTeamEntity existingTeam = findById(id);
+
+        validateTeam(updatedTeam);
+
+        if (teamRepository.existsByCodeAndIdNot(updatedTeam.getCode(), id))
+            throw new IllegalArgumentException("Support team code already exists");
+
+        if (teamRepository.existsByNameIgnoreCase(updatedTeam.getName()))
+            throw new IllegalArgumentException("Support team name already exists");
+
+        existingTeam.setCode(updatedTeam.getCode());
+        existingTeam.setName(updatedTeam.getName());
+        existingTeam.setDescription(updatedTeam.getDescription());
+
+        return teamRepository.save(existingTeam);
+    }
+
+    @Transactional
+    public void deactivate(Long id) {
+        SupportTeamEntity team = findById(id);
+
+        team.setActive(false);
+        teamRepository.save(team);
+    }
+
+    @Transactional
+    public void activate(Long id) {
+        SupportTeamEntity team = findById(id);
+
+        team.setActive(true);
+        teamRepository.save(team);
+    }
+
+    // Helper
+    private void validateTeam(SupportTeamEntity team) {
+        if (team == null)
+            throw new IllegalArgumentException("Support team cannot be null");
+
+        if (isBlank(team.getCode()))
+            throw new IllegalArgumentException("Support team code is required");
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+}

@@ -9,9 +9,8 @@ Content-Type: application/json
 {
     "title": "AOP Testing",
     "description": "Testing execution time aspect",
-    "reporterName": "John",
-    "reporterEmail": "john@example.com",
     "categoryId": 1,
+    "requesterId": 5,
     "priority": "HIGH"
 }
 
@@ -22,9 +21,8 @@ Content-Type: application/json
 {
     "title": "=HYPERLINK(\"https://example.com\",\"Click Me\")",
     "description": "Testing CSV Formula Injection",
-    "reporterName": "John",
-    "reporterEmail": "john@example.com",
     "categoryId": 1,
+    "requesterId": 5,
     "priority": "HIGH"
 }
 
@@ -41,10 +39,10 @@ GET {{baseUrl}}?page=0&size=10
 ### Search by title
 GET {{baseUrl}}?search=TEST
 
-### Search by reporter name
+### Search by requester name
 GET {{baseUrl}}?search=John
 
-### Search by reporter email
+### Search by requester email
 GET {{baseUrl}}?search=doe@example.com
 
 ### Search by report number
@@ -89,7 +87,7 @@ GET {{baseUrl}}?sortBy=priority&direction=ASC
 ### Sort by createdAt DESC
 GET {{baseUrl}}?sortBy=createdAt&direction=DESC
 
-### Sort by reportNumber ASC
+### Sort by ticketNumber ASC
 GET {{baseUrl}}?sortBy=reportNumber&direction=ASC
 
 ### Combined query

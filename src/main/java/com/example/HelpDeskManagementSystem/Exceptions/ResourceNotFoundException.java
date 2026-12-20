@@ -1,4 +1,4 @@
-package com.example.HelpDeskManagementSystem.Exceptions;
+package com.example.HelpDeskManagementSystem.exceptions;
 
 public class ResourceNotFoundException extends RuntimeException {
 

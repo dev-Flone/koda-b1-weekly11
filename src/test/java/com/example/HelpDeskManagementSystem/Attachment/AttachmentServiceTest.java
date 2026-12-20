@@ -24,9 +24,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
-import com.example.HelpDeskManagementSystem.Exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.Ticket.TicketRepository;
-import com.example.HelpDeskManagementSystem.Ticket.Tickets;
+import com.example.HelpDeskManagementSystem.attachment.Attachment;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentDownload;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentRepository;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentResponse;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentService;
+import com.example.HelpDeskManagementSystem.attachment.AttachmentValidator;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
+import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
 
 @ExtendWith(MockitoExtension.class)
 class AttachmentServiceTest {
@@ -40,12 +46,12 @@ class AttachmentServiceTest {
     Path storagePath;
 
     private AttachmentService service;
-    private Tickets ticket;
+    private TicketEntity ticket;
 
     @BeforeEach
     void setUp() {
         service = new AttachmentService(attachmentRepository, ticketRepository, validator, storagePath);
-        ticket = new Tickets();
+        ticket = new TicketEntity();
         ticket.setId(7L);
     }
 

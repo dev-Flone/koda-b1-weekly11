@@ -1,21 +1,21 @@
-package com.example.HelpDeskManagementSystem.Ticket;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.time.Instant;
-
-import com.example.HelpDeskManagementSystem.Category.CategoryResponse;
 
 public record TicketResponse(
 
                 Long id,
-                String reportNumber,
+                String ticketNumber,
                 String title,
                 String description,
-                String reporterName,
-                String reporterEmail,
-                CategoryResponse category,
+                String requesterName,
+                String categoryName,
+                String supportTeamName,
+                String assigneeName,
                 Priority priority,
                 TicketStatus status,
-                Instant createdAt
+                Instant createdAt,
+                Instant updatedAt
 
 ) {
 

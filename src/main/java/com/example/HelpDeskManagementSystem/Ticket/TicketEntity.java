@@ -1,11 +1,12 @@
-package com.example.HelpDeskManagementSystem.Entity;
+package com.example.HelpDeskManagementSystem.ticket;
 
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
-import com.example.HelpDeskManagementSystem.Ticket.Priority;
-import com.example.HelpDeskManagementSystem.Ticket.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.Priority;
+import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.TicketType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,6 +26,9 @@ import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.example.HelpDeskManagementSystem.category.CategoryEntity;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 @Entity
 @Table(name = "tickets")
@@ -50,7 +54,11 @@ public class TicketEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "support_team_id", nullable = false)
-    private SupportTeamEntity SupportTeam;
+    private SupportTeamEntity supportTeam;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private UserEntity assignee;
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -58,8 +66,9 @@ public class TicketEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "ticket_type", nullable = false, length = 30)
-    private String ticketType;
+    private TicketType ticketType = TicketType.INCIDENT;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -97,10 +106,10 @@ public class TicketEntity {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at")
+    @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
     @OneToMany(mappedBy = "ticket", fetch = FetchType.LAZY)

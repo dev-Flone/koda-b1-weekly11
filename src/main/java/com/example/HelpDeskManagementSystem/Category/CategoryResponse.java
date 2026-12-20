@@ -1,10 +1,13 @@
-package com.example.HelpDeskManagementSystem.Category;
+package com.example.HelpDeskManagementSystem.category;
 
 public record CategoryResponse(
 
-        Long id,
-        String name,
-        String description
+                Long id,
+                String code,
+                String name,
+                String description,
+                Long supportTeamId,
+                String supportTeamName
 
 ) {
 
