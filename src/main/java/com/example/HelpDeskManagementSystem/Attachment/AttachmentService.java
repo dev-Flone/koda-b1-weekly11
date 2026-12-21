@@ -1,21 +1,27 @@
 package com.example.HelpDeskManagementSystem.attachment;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.ticket.TicketAttachmentEntity;
+import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
 import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
+import com.example.HelpDeskManagementSystem.user.UserRepository;
 
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -24,147 +30,146 @@ public class AttachmentService {
 
     private final AttachmentRepository attachmentRepository;
     private final TicketRepository ticketRepository;
+    private final UserRepository userRepository;
     private final AttachmentValidator validator;
     private final Path attachmentStoragePath;
 
+    @Transactional
     public AttachmentResponse upload(Long ticketId, MultipartFile file) throws IOException {
 
-        // 1. Cek ketersediaan ticket
-        ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + ticketId));
+        TicketEntity ticket = ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
 
-        // 2. Validasi file
+        UserEntity uploader = getAuthenticatedUser();
+
         validator.validate(file);
 
-        String detectedMimeType = validator.detectMimeType(file);
-
-        // 3. Buat nama file baru
-        String originalFilename = file.getOriginalFilename();
+        String originalFilename = file.getOriginalFilename().trim();
         String extension = getExtension(originalFilename);
+        String storeFilename = UUID.randomUUID() + "." + extension;
 
-        String storedFilename = UUID.randomUUID() + "." + extension;
-
-        // 4. Menentukan lokasi penyimpanan
-        Path targetPath = attachmentStoragePath.resolve(storedFilename).normalize();
+        Path targetPath = attachmentStoragePath.resolve(storeFilename).normalize();
 
         if (!targetPath.startsWith(attachmentStoragePath))
-            throw new IllegalArgumentException("Invalid attachment storage path");
-
-        // 5. Simpan file
-        try (InputStream inputStream = file.getInputStream()) {
-            Files.copy(inputStream, targetPath);
-        }
+            throw new IllegalArgumentException("Invalid attachment path");
 
         try {
-            // 6. Buat metadata
-            Attachment attachment = new Attachment(
-                    null,
-                    ticketId,
-                    originalFilename,
-                    storedFilename,
-                    detectedMimeType,
-                    file.getSize(),
-                    Instant.now());
+            try (var inputStream = file.getInputStream()) {
+                Files.copy(inputStream, targetPath);
+            }
 
-            // 7. Simpan metadata
-            Attachment saved = attachmentRepository.save(attachment);
+            TicketAttachmentEntity attachment = new TicketAttachmentEntity();
+
+            attachment.setTicket(ticket);
+            attachment.setUploadedBy(uploader);
+            attachment.setOriginalFilename(originalFilename);
+            attachment.setStoragePath(targetPath.toString());
+            attachment.setContentType(validator.detectMimeType(file));
+            attachment.setFileExtension(extension);
+            attachment.setFileSize(file.getSize());
+
+            TicketAttachmentEntity saved = attachmentRepository.saveAndFlush(attachment);
 
             return toResponse(saved);
 
-        } catch (RuntimeException ex) {
+        } catch (IOException | RuntimeException exception) {
 
-            // 8. Hapus file jika metadata gagal disimpan
-            Files.deleteIfExists(targetPath);
+            try {
+                Files.deleteIfExists(targetPath);
+            } catch (IOException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
 
-            throw ex;
+            throw exception;
         }
-
     }
 
+    @Transactional(readOnly = true)
     public List<AttachmentResponse> findByTicketId(Long ticketId) {
 
-        ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + ticketId));
+        if (!ticketRepository.existsById(ticketId))
+            throw new EntityNotFoundException("Ticket not found");
 
-        return attachmentRepository.findByTicketId(ticketId)
+        return attachmentRepository.findByTicket_Id(ticketId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public AttachmentDownload download(Long attachmentId) {
 
-        Attachment attachment = attachmentRepository.findById(attachmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Attachment not found with ID: " + attachmentId));
+        TicketAttachmentEntity attachment = attachmentRepository.findById(attachmentId)
+                .orElseThrow(() -> new EntityNotFoundException("Attachment not found"));
 
-        Path filePath = resolveStoredPath(attachment.getStoredFileName());
+        Path filePath = Path.of(attachment.getStoragePath()).toAbsolutePath().normalize();
 
-        if (!Files.exists(filePath) || !Files.isRegularFile(filePath))
-            throw new ResourceNotFoundException("Attachment file not found");
+        if (!filePath.startsWith(attachmentStoragePath))
+            throw new IllegalStateException("Invalid attachment storage path");
+
+        Resource resource = new FileSystemResource(filePath);
+
+        if (!resource.exists() || !resource.isReadable())
+            throw new EntityNotFoundException("Attachment file not found");
+
+        String contentType = attachment.getContentType();
+
+        if (contentType == null || contentType.isBlank()) {
+            contentType = "application/octet-stream";
+        }
 
         return new AttachmentDownload(
-                new FileSystemResource(filePath),
-                attachment.getOriginalFileName(),
-                attachment.getContentType(),
-                attachment.getSize());
+                resource,
+                attachment.getOriginalFilename(),
+                contentType,
+                attachment.getFileSize());
     }
 
+    @Transactional
     public void delete(Long attachmentId) throws IOException {
 
-        Attachment attachment = attachmentRepository.findById(attachmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Attachment not found with ID " + attachmentId));
+        TicketAttachmentEntity attachment = attachmentRepository.findById(attachmentId)
+                .orElseThrow(() -> new EntityNotFoundException("Attachment not found"));
 
-        Path filePath = resolveStoredPath(attachment.getStoredFileName());
+        Path filePath = Path.of(attachment.getStoragePath()).toAbsolutePath().normalize();
 
-        attachmentRepository.delete(attachmentId);
+        if (!filePath.startsWith(attachmentStoragePath))
+            throw new IllegalStateException("Invlid attachment storage path");
 
-        try {
+        Files.deleteIfExists(filePath);
 
-            Files.deleteIfExists(filePath);
-
-        } catch (IOException ex) {
-
-            attachmentRepository.save(attachment);
-            throw ex;
-
-        }
+        attachmentRepository.delete(attachment);
     }
 
     // Helper
-    private Path resolveStoredPath(String storedFilename) {
+    private UserEntity getAuthenticatedUser() {
 
-        Path filePath = attachmentStoragePath
-                .resolve(storedFilename)
-                .normalize();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        if (!filePath.startsWith(attachmentStoragePath))
-            throw new IllegalArgumentException("Invalid attachment storage path");
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken)
+            throw new IllegalStateException("User must be authenticated to upload attachment");
 
-        return filePath;
+        String username = authentication.getName();
+
+        return userRepository.findByUsername(username).orElseThrow(() -> new EntityNotFoundException("User not found"));
+    }
+
+    private AttachmentResponse toResponse(TicketAttachmentEntity attachment) {
+
+        return new AttachmentResponse(
+                attachment.getId(),
+                attachment.getTicket().getId(),
+                attachment.getOriginalFilename(),
+                attachment.getContentType(),
+                attachment.getFileSize(),
+                attachment.getCreatedAt());
     }
 
     private String getExtension(String filename) {
 
-        if (filename == null || filename.isBlank())
-            throw new IllegalArgumentException("Filename is required");
-
         int lastDot = filename.lastIndexOf(".");
 
-        if (lastDot <= 0 || lastDot == filename.length() - 1)
-            throw new IllegalArgumentException("Invalid file extension");
-
-        return filename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+        return filename.substring(lastDot + 1).toLowerCase();
     }
-
-    private AttachmentResponse toResponse(Attachment attachment) {
-
-        return new AttachmentResponse(
-                attachment.getId(),
-                attachment.getTicketId(),
-                attachment.getOriginalFileName(),
-                attachment.getContentType(),
-                attachment.getSize(),
-                attachment.getUploadedAt());
-    }
-
 }

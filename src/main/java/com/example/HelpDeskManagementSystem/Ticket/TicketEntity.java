@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
-import com.example.HelpDeskManagementSystem.ticket.Priority;
-import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
-import com.example.HelpDeskManagementSystem.ticket.TicketType;
+import com.example.HelpDeskManagementSystem.category.CategoryEntity;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -26,9 +26,6 @@ import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import com.example.HelpDeskManagementSystem.category.CategoryEntity;
-import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
-import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 @Entity
 @Table(name = "tickets")

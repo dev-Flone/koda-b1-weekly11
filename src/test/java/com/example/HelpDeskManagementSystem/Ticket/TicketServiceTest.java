@@ -1,8 +1,10 @@
 package com.example.HelpDeskManagementSystem.Ticket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +20,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import com.example.HelpDeskManagementSystem.category.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.CategoryRepository;
@@ -163,34 +170,65 @@ class TicketServiceTest {
         second.setPriority(Priority.LOW);
         second.setStatus(TicketStatus.OPEN);
         second.setCreatedAt(Instant.parse("2026-01-02T00:00:00Z"));
-        when(ticketRepository.findAll()).thenReturn(List.of(ticket, second));
-        when(mapper.toResponse(ticket)).thenReturn(response);
+
+        List<TicketEntity> tickets = List.of(ticket, second);
+
+        Pageable pageable = PageRequest.of(
+                0,
+                10,
+                Sort.by(
+                        Sort.Order.desc("createdAt"),
+                        Sort.Order.asc("id")));
+
+        when(ticketRepository.findAll(
+                any(Specification.class),
+                any(Pageable.class))).thenReturn(new PageImpl<>(tickets, pageable, tickets.size()));
+
+        when(mapper.toResponse(any(TicketEntity.class)))
+                .thenReturn(response);
 
         TicketPageResponse result = ticketService.searchTickets(
-                new TicketSearchRequest(null, null, null, null, "title", "ASC", 0, 1));
+                new TicketSearchRequest(
+                        null, null, null, null, null,
+                        null, null, null, null,
+                        "createdAt", "DESC", 0, 10));
 
         assertEquals(2, result.totalElements());
-        assertEquals(2, result.totalPages());
-        assertEquals(1, result.items().size());
-        assertTrue(result.hasNext());
+        assertEquals(1, result.totalPages());
+        assertEquals(2, result.items().size());
+        assertFalse(result.hasNext());
     }
 
     @Test
     void searchShouldRejectInvalidPaginationAndSortFields() {
         assertThrows(IllegalArgumentException.class, () -> ticketService.searchTickets(
-                new TicketSearchRequest(null, null, null, null, null, null, -1, 10)));
+                new TicketSearchRequest(null, null, null, null, null, null, null, null, null, null, null, -1, 10)));
         assertThrows(IllegalArgumentException.class, () -> ticketService.searchTickets(
-                new TicketSearchRequest(null, null, null, null, "unknown", "ASC", 0, 10)));
+                new TicketSearchRequest(null, null, null, null, null, null, null, null, null, "unknown", "ASC", 0,
+                        10)));
     }
 
     @Test
     void exportShouldUseFilteredTicketEntities() {
-        when(ticketRepository.findAll()).thenReturn(List.of(ticket));
-        when(csvExporter.export(List.of(ticket))).thenReturn("ID,Ticket Number\n10,TKT-12345678\n");
+        when(ticketRepository.findAll(
+                any(Specification.class),
+                any(Sort.class))).thenReturn(List.of(ticket));
 
-        assertTrue(ticketService.exportTickets(
-                new TicketSearchRequest(null, null, null, null, null, null, 0, 10))
-                .contains("TKT-12345678"));
+        when(csvExporter.export(List.of(ticket)))
+                .thenReturn("ID,Ticket Number\n10,TKT-12345678\n");
+
+        String result = ticketService.exportTickets(
+                new TicketSearchRequest(
+                        null, null, null, null, null,
+                        null, null, null, null,
+                        null, null, 0, 10));
+
+        assertTrue(result.contains("TKT-12345678"));
+
+        verify(ticketRepository).findAll(
+                any(Specification.class),
+                any(Sort.class));
+
         verify(csvExporter).export(List.of(ticket));
     }
 }

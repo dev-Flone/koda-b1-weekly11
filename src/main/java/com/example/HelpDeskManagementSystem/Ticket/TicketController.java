@@ -1,6 +1,7 @@
 package com.example.HelpDeskManagementSystem.ticket;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -35,15 +36,6 @@ public class TicketController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
 
     }
-
-    // Changed with using pagination
-    // // Find All
-    // @GetMapping()
-    // public ResponseEntity<List<TicketResponse>> findAll() {
-
-    // return ResponseEntity.ok(service.findAll());
-
-    // }
 
     // Find By ID
     @GetMapping("/{id}")
@@ -82,22 +74,31 @@ public class TicketController {
 
     // Search
     @GetMapping
-    public ResponseEntity<TicketPageResponse> searchTickets(
+    public ResponseEntity<TicketPageResponse> searchTicket(
+
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) TicketType ticketType,
             @RequestParam(required = false) Priority priority,
             @RequestParam(required = false) TicketStatus status,
+            @RequestParam(required = false) Long supportTeamId,
+            @RequestParam(required = false) Long assigneeId,
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") Integer page,
-            @RequestParam(defaultValue = "10") Integer size) {
-
+            @RequestParam(defaultValue = "0") Integer size) {
         TicketSearchRequest request = new TicketSearchRequest(
-
                 search,
                 categoryId,
+                ticketType,
                 priority,
                 status,
+                supportTeamId,
+                assigneeId,
+                createdFrom,
+                createdTo,
                 sortBy,
                 direction,
                 page,
@@ -111,15 +112,25 @@ public class TicketController {
     public ResponseEntity<byte[]> exportTickets(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) TicketType ticketType,
             @RequestParam(required = false) Priority priority,
             @RequestParam(required = false) TicketStatus status,
+            @RequestParam(required = false) Long supportTeamId,
+            @RequestParam(required = false) Long assigneeId,
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String direction) {
         TicketSearchRequest request = new TicketSearchRequest(
                 search,
                 categoryId,
+                ticketType,
                 priority,
                 status,
+                supportTeamId,
+                assigneeId,
+                createdFrom,
+                createdTo,
                 sortBy,
                 direction,
                 0,

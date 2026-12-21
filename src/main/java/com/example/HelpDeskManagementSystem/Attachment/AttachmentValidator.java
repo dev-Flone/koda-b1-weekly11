@@ -24,7 +24,7 @@ public class AttachmentValidator {
     private static final Map<String, String> ALLOWED_TYPES = Map.of(
             "pdf", "application/pdf",
             "png", "image/png",
-            "jpg", "image/jpg",
+            "jpg", "image/jpeg",
             "jpeg", "image/jpeg",
             "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 
@@ -71,7 +71,7 @@ public class AttachmentValidator {
 
         int lastDot = filename.lastIndexOf('.');
 
-        if (lastDot <= 0 | lastDot == filename.length() - 1)
+        if (lastDot <= 0 || lastDot == filename.length() - 1)
             throw new IllegalArgumentException("Attachment must have a valid file extension");
 
         String extension = filename.substring(lastDot + 1).toLowerCase();

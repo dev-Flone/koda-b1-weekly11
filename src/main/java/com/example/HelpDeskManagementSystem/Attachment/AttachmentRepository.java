@@ -1,14 +1,12 @@
 package com.example.HelpDeskManagementSystem.attachment;
 
 import java.util.List;
-import java.util.Optional;
 
-public interface AttachmentRepository {
-    Attachment save(Attachment attachment);
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    Optional<Attachment> findById(Long id);
+import com.example.HelpDeskManagementSystem.ticket.TicketAttachmentEntity;
 
-    List<Attachment> findByTicketId(Long ticketId);
+public interface AttachmentRepository extends JpaRepository<TicketAttachmentEntity, Long> {
 
-    void delete(Long id);
+    List<TicketAttachmentEntity> findByTicket_Id(Long ticketId);
 }

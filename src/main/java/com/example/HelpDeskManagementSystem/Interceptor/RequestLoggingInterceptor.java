@@ -44,7 +44,7 @@ public class RequestLoggingInterceptor implements HandlerInterceptor {
                         ex.getClass().getSimpleName());
             } else {
                 log.info(
-                        "Request completed: {} {} -> {} ({} ms}",
+                        "Request completed: {} {} -> {} ({} ms)",
                         request.getMethod(),
                         request.getRequestURI(),
                         response.getStatus(),
