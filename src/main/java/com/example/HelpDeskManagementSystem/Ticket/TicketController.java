@@ -17,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.HelpDeskManagementSystem.ticket.dto.AssignTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.ResolveTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketReasonRequest;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -144,6 +148,65 @@ public class TicketController {
                         HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"tickets.csv\"")
                 .body(csv.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // Assign / Reassign
+    @PostMapping("/{id}/assign")
+    public ResponseEntity<TicketResponse> assign(@PathVariable Long id,
+            @Valid @RequestBody AssignTicketRequest request) {
+
+        return ResponseEntity.ok(service.assignTicket(id, request));
+    }
+
+    // Start Working
+    @PostMapping("/{id}/start")
+    public ResponseEntity<TicketResponse> startWorking(@PathVariable Long id) {
+
+        return ResponseEntity.ok(service.startWorking(id));
+    }
+
+    // Hold
+    @PostMapping("/{id}/hold")
+    public ResponseEntity<TicketResponse> hold(@PathVariable Long id, TicketReasonRequest request) {
+
+        return ResponseEntity.ok(service.holdTicket(id, request));
+    }
+
+    // Continue Working
+    @PostMapping("/{id}/continue")
+    public ResponseEntity<TicketResponse> continueWorking(@PathVariable Long id) {
+
+        return ResponseEntity.ok(service.continueWorking(id));
+    }
+
+    // Resolve
+    @PostMapping("/{id}/resolve")
+    public ResponseEntity<TicketResponse> resolve(@PathVariable Long id,
+            @Valid @RequestBody ResolveTicketRequest request) {
+
+        return ResponseEntity.ok(service.resolveTicket(id, request));
+    }
+
+    // Reopen
+    @PostMapping("/{id}/reopen")
+    public ResponseEntity<TicketResponse> reopen(@PathVariable Long id) {
+
+        return ResponseEntity.ok(service.reopenTicket(id));
+    }
+
+    // Confirm Resolution
+    @PostMapping("/{id}/confirm")
+    public ResponseEntity<TicketResponse> confirm(@PathVariable Long id) {
+
+        return ResponseEntity.ok(service.confirmResolution(id));
+    }
+
+    // Cancel
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<TicketResponse> cance(@PathVariable Long id,
+            @Valid @RequestBody TicketReasonRequest request) {
+
+        return ResponseEntity.ok(service.cancelTicket(id, request));
     }
 
 }

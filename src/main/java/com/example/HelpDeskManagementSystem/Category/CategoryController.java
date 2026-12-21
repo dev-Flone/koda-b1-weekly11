@@ -49,6 +49,20 @@ public class CategoryController {
 
     }
 
+    // Find Categories by Support Team
+    @GetMapping("/support-team/{teamId}")
+    public ResponseEntity<List<CategoryResponse>> findBySupportTeamId(@PathVariable Long teamId) {
+
+        return ResponseEntity.ok(service.findBySupportTeamId(teamId));
+    }
+
+    // Find Active Categories by Support Team
+    @GetMapping("/support-team/{teamId}/active")
+    public ResponseEntity<List<CategoryResponse>> findActiveBySupportTeamId(@PathVariable Long teamId) {
+
+        return ResponseEntity.ok(service.findActiveBySupportTeamId(teamId));
+    }
+
     // Update
     @PutMapping("/{id}")
     public ResponseEntity<CategoryResponse> update(@PathVariable Long id,

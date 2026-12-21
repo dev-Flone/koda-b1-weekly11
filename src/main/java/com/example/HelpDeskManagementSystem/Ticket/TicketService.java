@@ -1,5 +1,8 @@
 package com.example.HelpDeskManagementSystem.ticket;
 
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -10,12 +13,20 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.HelpDeskManagementSystem.category.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.CategoryRepository;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.supportteammember.SupportTeamMemberEntity;
+import com.example.HelpDeskManagementSystem.supportteammember.SupportTeamMemberRepository;
+import com.example.HelpDeskManagementSystem.ticket.dto.AssignTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.ResolveTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketReasonRequest;
 import com.example.HelpDeskManagementSystem.user.UserEntity;
 import com.example.HelpDeskManagementSystem.user.UserRepository;
 
@@ -33,6 +44,8 @@ public class TicketService {
     private final UserRepository userRepository;
     private final TicketCsvExporter csvExporter;
     private final TicketMapper mapper;
+    private final SupportTeamMemberRepository memberRepository;
+    private final TicketHistoryService historyService;
 
     private static final Map<String, String> SORT_FIELDS = Map.of(
             "title", "title",
@@ -158,6 +171,290 @@ public class TicketService {
         return csvExporter.export(tickets);
     }
 
+    // Assign / Reassign Ticket
+    @Transactional
+    public TicketResponse assignTicket(Long ticketId, AssignTicketRequest request) {
+
+        if (request == null || request.assigneeId() == null)
+            throw new IllegalArgumentException("Assignee ID is required");
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "SUPERVISOR", "ADMIN");
+        requireSupervisorTeamAccess(actor, ticket);
+
+        requireStatus(ticket, TicketStatus.OPEN);
+
+        UserEntity assignee = userRepository.findById(request.assigneeId())
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("Assignee not found with ID: " + request.assigneeId()));
+
+        if (!assignee.isActive())
+            throw new IllegalStateException("Inactive user cannot be assigned");
+
+        if (!hasRole(assignee, "AGENT"))
+            throw new IllegalStateException("Assignee must have AGENT role");
+
+        SupportTeamMemberEntity membership = memberRepository.findBySupportTeamIdAndUserIdAndActiveTrue(
+                ticket.getSupportTeam().getId(),
+                assignee.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Assignee must be an active member of the ticket support team"));
+
+        if (!membership.getMemberRole().equalsIgnoreCase("AGENT"))
+            throw new IllegalStateException("Support team member must have AGENT role");
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("assigneeId", ticket.getAssignee() != null ? ticket.getAssignee().getId() : null);
+
+        ticket.setAssignee(assignee);
+        ticket.setAssignedAt(Instant.now());
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("assigneeId", assignee.getId());
+
+        historyService.record(
+                ticket,
+                actor,
+                "ASSIGN",
+                oldValues,
+                newValues,
+                "Ticket assigned to " + assignee.getFullName());
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Start Working
+    @Transactional
+    public TicketResponse startWorking(Long ticketId) {
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "AGENT");
+        requireAssignedAgent(actor, ticket);
+        requireStatus(ticket, TicketStatus.OPEN);
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+
+        ticket.setStatus(TicketStatus.IN_PROGRESS);
+        ticket.setStartedAt(Instant.now());
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+
+        historyService.record(
+                ticket,
+                actor,
+                "START_WORKING",
+                oldValues,
+                newValues,
+                "Agent started working on the ticket");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Hold
+    @Transactional
+    public TicketResponse holdTicket(Long ticketId, TicketReasonRequest request) {
+
+        validateReason(request);
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "AGENT");
+        requireAssignedAgent(actor, ticket);
+        requireStatus(ticket, TicketStatus.IN_PROGRESS);
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+        oldValues.put("pendingReason", ticket.getPendingReason());
+
+        ticket.setStatus(TicketStatus.PENDING);
+        ticket.setPendingReason(request.reason().trim());
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+        newValues.put("pendingReason", ticket.getPendingReason());
+
+        historyService.record(
+                ticket, actor, "HOLD", oldValues, newValues,
+                "Ticket placed on hold");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Continue
+    @Transactional
+    public TicketResponse continueWorking(Long ticketId) {
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "AGENT");
+        requireAssignedAgent(actor, ticket);
+        requireStatus(ticket, TicketStatus.PENDING);
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+        oldValues.put("pendingReason", ticket.getPendingReason());
+
+        ticket.setStatus(TicketStatus.IN_PROGRESS);
+        ticket.setPendingReason(null);
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+        newValues.put("pendingReason", ticket.getPendingReason());
+
+        historyService.record(
+                ticket, actor, "CONTINUE_WORKING", oldValues, newValues,
+                "Agent resumed working on the ticket");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Resolve
+    @Transactional
+    public TicketResponse resolveTicket(Long ticketId, ResolveTicketRequest request) {
+
+        if (request == null || request.resolutionSummary() == null || request.resolutionSummary().isBlank())
+            throw new IllegalArgumentException("Resolution summary is required");
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "AGENT");
+        requireAssignedAgent(actor, ticket);
+        requireStatus(ticket, TicketStatus.IN_PROGRESS);
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+        oldValues.put("resolutionSummary", ticket.getResolutionSummary());
+
+        ticket.setStatus(TicketStatus.RESOLVED);
+        ticket.setResolutionSummary(request.resolutionSummary().trim());
+        ticket.setResolvedAt(Instant.now());
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+        newValues.put("resolutionSummary", ticket.getResolutionSummary());
+        newValues.put("resolvedAt", ticket.getResolvedAt().toString());
+
+        historyService.record(
+                ticket, actor, "RESOLVE", oldValues, newValues,
+                "Ticket resolved by assigned agent");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Reopen
+    @Transactional
+    public TicketResponse reopenTicket(Long ticketId) {
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "REQUESTER");
+        requireRequester(actor, ticket);
+        requireStatus(ticket, TicketStatus.RESOLVED);
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+        oldValues.put("resolvedAt", ticket.getResolvedAt() != null ? ticket.getResolvedAt().toString() : null);
+
+        ticket.setStatus(TicketStatus.IN_PROGRESS);
+        ticket.setResolvedAt(null);
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+        newValues.put("resolvedAt", null);
+
+        historyService.record(
+                ticket, actor, "REOPEN", oldValues, newValues,
+                "Requester reopened the ticket");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Confirm Resolution
+    @Transactional
+    public TicketResponse confirmResolution(Long ticketId) {
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        requireRole(actor, "REQUESTER");
+        requireRequester(actor, ticket);
+        requireStatus(ticket, TicketStatus.RESOLVED);
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+
+        ticket.setStatus(TicketStatus.CLOSED);
+        ticket.setClosedAt(Instant.now());
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+        newValues.put("closedAt", ticket.getClosedAt().toString());
+
+        historyService.record(
+                ticket, actor, "CONFIRM_RESOLUTION", oldValues, newValues,
+                "Requester confirmed ticket resolution");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    // Cancel
+    @Transactional
+    public TicketResponse cancelTicket(Long ticketId, TicketReasonRequest request) {
+
+        validateReason(null);
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        boolean requester = hasRole(actor, "REQUESTER") && ticket.getRequester().getId().equals(actor.getId());
+
+        boolean supervisor = hasRole(actor, "SUPERVISOR", "ADMIN");
+
+        if (!requester && !supervisor)
+            throw new AccessDeniedException("You are not allowed to cancel this ticket");
+
+        if (ticket.getStatus() == TicketStatus.OPEN) {
+            if (!requester && supervisor) {
+                requireSupervisorTeamAccess(actor, ticket);
+            }
+        } else if (ticket.getStatus() == TicketStatus.IN_PROGRESS) {
+            if (requester || !supervisor)
+                throw new AccessDeniedException("Only a supervisor and admin can canel an in=progress ticket");
+
+            requireSupervisorTeamAccess(actor, ticket);
+        } else
+            throw new IllegalStateException("Ticket can only be cancelled from OPEN or IN_PROGRESS status");
+
+        Map<String, Object> oldValues = new HashMap<>();
+        oldValues.put("status", ticket.getStatus().name());
+        oldValues.put("cancellationReason", ticket.getCancellationReason());
+
+        ticket.setStatus(TicketStatus.CANCELLED);
+        ticket.setCancellationReason(request.reason().trim());
+        ticket.setCancelledAt(Instant.now());
+
+        Map<String, Object> newValues = new HashMap<>();
+        newValues.put("status", ticket.getStatus().name());
+        newValues.put("cancellationReason", ticket.getCancellationReason());
+        newValues.put("cancelledAt", ticket.getCancelledAt().toString());
+
+        historyService.record(
+                ticket, actor, "CANCEL", oldValues, newValues,
+                "Ticket cancelled");
+
+        return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
     // Helper
     private Specification<TicketEntity> buildSpecification(TicketSearchRequest request) {
 
@@ -245,5 +542,83 @@ public class TicketService {
 
         return categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + categoryId));
+    }
+
+    private UserEntity getCurrentActor() {
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated() || authentication.getName() == null
+                || authentication.getName().equals("anonymousUser"))
+            throw new AccessDeniedException("Authentication is required");
+
+        return userRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("Authenticated User not found"));
+    }
+
+    private TicketEntity findTicket(Long ticketId) {
+
+        return ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + ticketId));
+    }
+
+    private boolean hasRole(UserEntity user, String... roleCodes) {
+
+        return user.getRoles().stream()
+                .anyMatch(role -> Arrays.stream(roleCodes)
+                        .anyMatch(code -> code.equalsIgnoreCase(role.getCode())));
+
+    }
+
+    private void requireRole(UserEntity user, String... roleCodes) {
+
+        if (!hasRole(user, roleCodes))
+            throw new AccessDeniedException("You do not have permission to perform this action");
+    }
+
+    private void requireStatus(TicketEntity ticket, TicketStatus expectedStatus) {
+
+        if (ticket.getStatus() != expectedStatus)
+            throw new IllegalStateException("Invalid ticket status. Expected: " + expectedStatus);
+    }
+
+    private void requireRequester(UserEntity actor, TicketEntity ticket) {
+
+        if (!ticket.getRequester().getId().equals(actor.getId()))
+            throw new AccessDeniedException("You can only perform this action on your own tickets");
+    }
+
+    private void requireAssignedAgent(UserEntity actor, TicketEntity ticket) {
+
+        if (ticket.getAssignee() == null || !ticket.getAssignee().getId().equals(actor.getId()))
+            throw new AccessDeniedException("Only the assigned agent can perform this action");
+
+        SupportTeamMemberEntity membership = memberRepository
+                .findBySupportTeamIdAndUserIdAndActiveTrue(ticket.getSupportTeam().getId(), actor.getId())
+                .orElseThrow(
+                        () -> new AccessDeniedException("Agent is no longer an active member of this support team"));
+
+        if (membership.getMemberRole().equalsIgnoreCase("AGENT"))
+            throw new AccessDeniedException("Only an actibe AGENT member can perform this action");
+    }
+
+    private void requireSupervisorTeamAccess(UserEntity actor, TicketEntity ticket) {
+
+        if (hasRole(actor, "ADMIN"))
+            return;
+
+        SupportTeamMemberEntity membership = memberRepository.findBySupportTeamIdAndUserIdAndActiveTrue(
+                ticket.getSupportTeam().getId(),
+                actor.getId()).orElseThrow(
+                        () -> new AccessDeniedException("Supervisor is not an active member of this support team"));
+
+        if (!"SUPERVISOR".equalsIgnoreCase(membership.getMemberRole()))
+            throw new AccessDeniedException("Only a supervisor of this support team can perform this action");
+    }
+
+    private void validateReason(TicketReasonRequest request) {
+
+        if (request == null || request.reason() == null || request.reason().isBlank())
+            throw new IllegalArgumentException("Reason is required");
     }
 }

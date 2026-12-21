@@ -72,6 +72,26 @@ public class CategoryService {
         categoryRepository.deleteById(id);
     }
 
+    public List<CategoryResponse> findBySupportTeamId(Long teamId) {
+        if (!teamRepository.existsById(teamId))
+            throw new ResourceNotFoundException("Support Team not found with ID: " + teamId);
+
+        return categoryRepository.findBySupportTeamId(teamId).stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    public List<CategoryResponse> findActiveBySupportTeamId(Long teamId) {
+        if (!teamRepository.existsById(teamId))
+            throw new ResourceNotFoundException("Support Team not found with ID: " + teamId);
+
+        return categoryRepository.findBySupportTeamIdAndActiveTrue(teamId)
+                .stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    // Helper
     private SupportTeamEntity findActiveTeam(Long teamId) {
         SupportTeamEntity team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new ResourceNotFoundException("Support team not found with ID: " + teamId));

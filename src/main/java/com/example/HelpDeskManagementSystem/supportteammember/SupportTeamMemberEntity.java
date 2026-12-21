@@ -1,6 +1,9 @@
-package com.example.HelpDeskManagementSystem.supportteam;
+package com.example.HelpDeskManagementSystem.supportteammember;
 
 import java.time.Instant;
+
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,7 +20,6 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import com.example.HelpDeskManagementSystem.user.UserEntity;
 
 @Entity
 @Table(name = "support_team_members", uniqueConstraints = {

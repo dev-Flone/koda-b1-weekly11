@@ -4,6 +4,9 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.example.HelpDeskManagementSystem.category.CategoryEntity;
+import com.example.HelpDeskManagementSystem.supportteammember.SupportTeamMemberEntity;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -17,7 +20,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import com.example.HelpDeskManagementSystem.category.CategoryEntity;
 
 @Entity
 @Table(name = "support_teams")

@@ -19,4 +19,6 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> 
 
     List<CategoryEntity> findByActiveTrue();
 
+    List<CategoryEntity> findBySupportTeamIdAndActiveTrue(Long supportTeamId);
+
 }

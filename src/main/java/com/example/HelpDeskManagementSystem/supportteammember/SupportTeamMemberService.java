@@ -1,10 +1,12 @@
-package com.example.HelpDeskManagementSystem.supportteam;
+package com.example.HelpDeskManagementSystem.supportteammember;
 
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.supportteam.SupportTeamRepository;
 import com.example.HelpDeskManagementSystem.user.UserEntity;
 import com.example.HelpDeskManagementSystem.user.UserRepository;
 
