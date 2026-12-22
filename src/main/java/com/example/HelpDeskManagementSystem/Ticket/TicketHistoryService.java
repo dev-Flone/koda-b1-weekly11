@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import com.example.HelpDeskManagementSystem.user.UserEntity;
-import com.example.HelpDeskManagementSystem.user.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,7 +18,6 @@ public class TicketHistoryService {
 
     private final TicketRepository ticketRepository;
     private final TicketHistoryRepository historyRepository;
-    private final UserRepository userRepository;
     private final TicketHistoryMapper mapper;
 
     @Transactional
@@ -51,7 +49,7 @@ public class TicketHistoryService {
         if (!ticketRepository.existsById(ticketId))
             throw new ResourceNotFoundException("Ticket not found with ID: " + ticketId);
 
-        return historyRepository.findByTicketIdOrderByCreatedAtDesc(ticketId)
+        return historyRepository.findByTicketIdOrderByCreatedAtAsc(ticketId)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();

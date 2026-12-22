@@ -411,7 +411,7 @@ public class TicketService {
     @Transactional
     public TicketResponse cancelTicket(Long ticketId, TicketReasonRequest request) {
 
-        validateReason(null);
+        validateReason(request);
 
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
@@ -453,6 +453,32 @@ public class TicketService {
                 "Ticket cancelled");
 
         return mapper.toResponse(ticketRepository.save(ticket));
+    }
+
+    public List<TicketHistoryResponse> getTicketHistories(Long ticketId) {
+
+        UserEntity actor = getCurrentActor();
+        TicketEntity ticket = findTicket(ticketId);
+
+        if (hasRole(actor, "ADMIN"))
+            return historyService.findByTicketId(ticketId);
+
+        if (hasRole(actor, "REQUESTER")) {
+            requireRequester(actor, ticket);
+            return historyService.findByTicketId(ticketId);
+        }
+
+        if (hasRole(actor, "SUPERVISOR")) {
+            requireSupervisorTeamAccess(actor, ticket);
+            return historyService.findByTicketId(ticketId);
+        }
+
+        if (hasRole(actor, "AGENT")) {
+            requireAssignedAgent(actor, ticket);
+            return historyService.findByTicketId(ticketId);
+        }
+
+        throw new AccessDeniedException("You are not allowed to view this ticket history");
     }
 
     // Helper
@@ -544,7 +570,7 @@ public class TicketService {
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + categoryId));
     }
 
-    private UserEntity getCurrentActor() {
+    UserEntity getCurrentActor() {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
@@ -556,7 +582,7 @@ public class TicketService {
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated User not found"));
     }
 
-    private TicketEntity findTicket(Long ticketId) {
+    TicketEntity findTicket(Long ticketId) {
 
         return ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + ticketId));
@@ -598,7 +624,7 @@ public class TicketService {
                 .orElseThrow(
                         () -> new AccessDeniedException("Agent is no longer an active member of this support team"));
 
-        if (membership.getMemberRole().equalsIgnoreCase("AGENT"))
+        if (!membership.getMemberRole().equalsIgnoreCase("AGENT"))
             throw new AccessDeniedException("Only an actibe AGENT member can perform this action");
     }
 
@@ -620,5 +646,28 @@ public class TicketService {
 
         if (request == null || request.reason() == null || request.reason().isBlank())
             throw new IllegalArgumentException("Reason is required");
+    }
+
+    void requireTicketAccess(UserEntity actor, TicketEntity ticket) {
+
+        if (hasRole(actor, "ADMIN"))
+            return;
+
+        if (hasRole(actor, "SUPERVISOR")) {
+            requireSupervisorTeamAccess(actor, ticket);
+            return;
+        }
+
+        if (hasRole(actor, "AGENT")) {
+            requireAssignedAgent(actor, ticket);
+            return;
+        }
+
+        if (hasRole(actor, "REQUESTER")) {
+            requireRequester(actor, ticket);
+            return;
+        }
+
+        throw new AccessDeniedException("You are not allowed to access this ticket");
     }
 }

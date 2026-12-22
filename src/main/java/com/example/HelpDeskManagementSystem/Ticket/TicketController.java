@@ -2,6 +2,7 @@ package com.example.HelpDeskManagementSystem.ticket;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -203,10 +204,17 @@ public class TicketController {
 
     // Cancel
     @PostMapping("/{id}/cancel")
-    public ResponseEntity<TicketResponse> cance(@PathVariable Long id,
+    public ResponseEntity<TicketResponse> cancel(@PathVariable Long id,
             @Valid @RequestBody TicketReasonRequest request) {
 
         return ResponseEntity.ok(service.cancelTicket(id, request));
+    }
+
+    // History
+    @GetMapping("/{id}/histories")
+    public ResponseEntity<List<TicketHistoryResponse>> getTicketHistories(@PathVariable Long id) {
+
+        return ResponseEntity.ok(service.getTicketHistories(id));
     }
 
 }
