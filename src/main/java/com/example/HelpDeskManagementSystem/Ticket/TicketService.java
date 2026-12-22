@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.HelpDeskManagementSystem.category.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.CategoryRepository;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
+import com.example.HelpDeskManagementSystem.role.RoleEntity;
 import com.example.HelpDeskManagementSystem.supportteammember.SupportTeamMemberEntity;
 import com.example.HelpDeskManagementSystem.supportteammember.SupportTeamMemberRepository;
 import com.example.HelpDeskManagementSystem.ticket.dto.AssignTicketRequest;
@@ -181,7 +182,7 @@ public class TicketService {
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
 
-        requireRole(actor, "SUPERVISOR", "ADMIN");
+        requireRole(actor, "SUPERVISOR");
         requireSupervisorTeamAccess(actor, ticket);
 
         requireStatus(ticket, TicketStatus.OPEN);
@@ -231,6 +232,17 @@ public class TicketService {
 
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
+
+        System.out.println("=== REOPEN DEBUG ===");
+        System.out.println("Authenticated username: " + actor.getUsername());
+        System.out.println("Actor ID: " + actor.getId());
+        System.out.println("Actor roles: " +
+                actor.getRoles().stream()
+                        .map(RoleEntity::getCode)
+                        .toList());
+        System.out.println("Ticket ID: " + ticket.getId());
+        System.out.println("Requester ID: " + ticket.getRequester().getId());
+        System.out.println("Ticket status: " + ticket.getStatus());
 
         requireRole(actor, "AGENT");
         requireAssignedAgent(actor, ticket);
@@ -357,6 +369,17 @@ public class TicketService {
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
 
+        System.out.println("=== REOPEN DEBUG ===");
+        System.out.println("Authenticated username: " + actor.getUsername());
+        System.out.println("Actor ID: " + actor.getId());
+        System.out.println("Actor roles: " +
+                actor.getRoles().stream()
+                        .map(RoleEntity::getCode)
+                        .toList());
+        System.out.println("Ticket ID: " + ticket.getId());
+        System.out.println("Requester ID: " + ticket.getRequester().getId());
+        System.out.println("Ticket status: " + ticket.getStatus());
+
         requireRole(actor, "REQUESTER");
         requireRequester(actor, ticket);
         requireStatus(ticket, TicketStatus.RESOLVED);
@@ -385,6 +408,17 @@ public class TicketService {
 
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
+
+        System.out.println("=== REOPEN DEBUG ===");
+        System.out.println("Authenticated username: " + actor.getUsername());
+        System.out.println("Actor ID: " + actor.getId());
+        System.out.println("Actor roles: " +
+                actor.getRoles().stream()
+                        .map(RoleEntity::getCode)
+                        .toList());
+        System.out.println("Ticket ID: " + ticket.getId());
+        System.out.println("Requester ID: " + ticket.getRequester().getId());
+        System.out.println("Ticket status: " + ticket.getStatus());
 
         requireRole(actor, "REQUESTER");
         requireRequester(actor, ticket);
@@ -429,7 +463,7 @@ public class TicketService {
             }
         } else if (ticket.getStatus() == TicketStatus.IN_PROGRESS) {
             if (requester || !supervisor)
-                throw new AccessDeniedException("Only a supervisor and admin can canel an in=progress ticket");
+                throw new AccessDeniedException("Only a supervisor and admin can cancel an in-progress ticket");
 
             requireSupervisorTeamAccess(actor, ticket);
         } else

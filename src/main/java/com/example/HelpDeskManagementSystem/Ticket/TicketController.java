@@ -168,7 +168,7 @@ public class TicketController {
 
     // Hold
     @PostMapping("/{id}/hold")
-    public ResponseEntity<TicketResponse> hold(@PathVariable Long id, TicketReasonRequest request) {
+    public ResponseEntity<TicketResponse> hold(@PathVariable Long id, @Valid @RequestBody TicketReasonRequest request) {
 
         return ResponseEntity.ok(service.holdTicket(id, request));
     }

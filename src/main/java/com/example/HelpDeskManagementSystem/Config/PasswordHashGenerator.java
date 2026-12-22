@@ -15,10 +15,20 @@ public class PasswordHashGenerator implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
 
-        String rawPassword = "Admin@123";
+        String adminPassword = "Admin@123";
 
         System.out.println(
-                "ADMIN PASSWORD HASH: " + passwordEncoder.encode(rawPassword));
+                "ADMIN PASSWORD HASH: " + passwordEncoder.encode(adminPassword));
+
+        String supervisorPasword = "Super@123";
+
+        System.out.println(
+                "SUPERVISOR PASSWORD HASH: " + passwordEncoder.encode(supervisorPasword));
+
+        String agentPassword = "Agent@123";
+
+        System.out.println(
+                "AGENT PASSWORD HASH: " + passwordEncoder.encode(agentPassword));
     }
 
 }
