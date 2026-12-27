@@ -135,6 +135,13 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Apache Commons CSV for streaming reports -->
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-csv</artifactId>
+			<version>1.14.1</version>
+		</dependency>
+
 		<!-- Flyway Migration -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
