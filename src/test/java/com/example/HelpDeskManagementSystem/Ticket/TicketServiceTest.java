@@ -24,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +34,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import com.example.HelpDeskManagementSystem.approval.repository.TicketApprovalRepository;
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
 import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
@@ -42,7 +45,6 @@ import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException
 import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
 import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
 import com.example.HelpDeskManagementSystem.ticket.entity.Priority;
-import com.example.HelpDeskManagementSystem.ticket.query.TicketCsvExporter;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
 import com.example.HelpDeskManagementSystem.ticket.mapper.TicketMapper;
 import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
@@ -58,6 +60,7 @@ import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
 import com.example.HelpDeskManagementSystem.tickethistory.service.TicketHistoryService;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 @ExtendWith(MockitoExtension.class)
 class TicketServiceTest {
@@ -69,13 +72,19 @@ class TicketServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private TicketCsvExporter csvExporter;
-    @Mock
     private SupportTeamMemberRepository memberRepository;
     @Mock
     private TicketHistoryService historyService;
     @Mock
     private TicketMapper mapper;
+    @Mock
+    private TicketApprovalRepository approvalRepository;
+    @Mock
+    private AuditLogService auditLogService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private CurrentUserService currentUserService;
     @InjectMocks
     private TicketService ticketService;
 
@@ -98,6 +107,7 @@ class TicketServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("requester", null, List.of()));
         lenient().when(userRepository.findByUsername("requester")).thenReturn(Optional.of(requester));
+        lenient().when(currentUserService.getCurrentActor()).thenReturn(requester);
 
         supportTeam = new SupportTeamEntity();
         supportTeam.setId(4L);
@@ -282,27 +292,4 @@ class TicketServiceTest {
         verify(ticketRepository, never()).summarizeByStatus();
     }
 
-    @Test
-    void exportShouldUseFilteredTicketEntities() {
-        when(ticketRepository.findAll(
-                any(Specification.class),
-                any(Sort.class))).thenReturn(List.of(ticket));
-
-        when(csvExporter.export(List.of(ticket)))
-                .thenReturn("ID,Ticket Number\n10,TKT-12345678\n");
-
-        String result = ticketService.exportTickets(
-                new TicketSearchRequest(
-                        null, null, null, null, null,
-                        null, null, null, null,
-                        null, null, 0, 10));
-
-        assertTrue(result.contains("TKT-12345678"));
-
-        verify(ticketRepository).findAll(
-                any(Specification.class),
-                any(Sort.class));
-
-        verify(csvExporter).export(List.of(ticket));
-    }
 }

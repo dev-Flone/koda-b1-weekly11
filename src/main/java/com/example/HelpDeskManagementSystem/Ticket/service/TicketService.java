@@ -11,7 +11,6 @@ import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
 import com.example.HelpDeskManagementSystem.ticket.mapper.TicketMapper;
-import com.example.HelpDeskManagementSystem.ticket.query.TicketCsvExporter;
 import com.example.HelpDeskManagementSystem.ticket.query.TicketSpecification;
 import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
 import com.example.HelpDeskManagementSystem.tickethistory.dto.TicketHistoryResponse;
@@ -26,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -37,11 +37,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.HelpDeskManagementSystem.approval.entity.ApprovalStatus;
+import com.example.HelpDeskManagementSystem.approval.entity.TicketApprovalEntity;
+import com.example.HelpDeskManagementSystem.approval.event.ApprovalRequestedEvent;
+import com.example.HelpDeskManagementSystem.approval.repository.TicketApprovalRepository;
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
+import com.example.HelpDeskManagementSystem.notification.entity.NotificationType;
+import com.example.HelpDeskManagementSystem.notification.event.TicketNotificationEvent;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
 import com.example.HelpDeskManagementSystem.supportteammember.entity.SupportTeamMemberEntity;
 import com.example.HelpDeskManagementSystem.supportteammember.repository.SupportTeamMemberRepository;
 import com.example.HelpDeskManagementSystem.ticket.dto.AssignTicketRequest;
@@ -49,6 +55,7 @@ import com.example.HelpDeskManagementSystem.ticket.dto.ResolveTicketRequest;
 import com.example.HelpDeskManagementSystem.ticket.dto.TicketReasonRequest;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,10 +69,13 @@ public class TicketService {
     private final TicketRepository ticketRepository;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
-    private final TicketCsvExporter csvExporter;
     private final TicketMapper mapper;
     private final SupportTeamMemberRepository memberRepository;
     private final TicketHistoryService historyService;
+    private final TicketApprovalRepository approvalRepository;
+    private final AuditLogService auditLogService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final CurrentUserService currentUserService;
 
     private static final Map<String, String> SORT_FIELDS = Map.of(
             "title", "title",
@@ -107,8 +117,26 @@ public class TicketService {
                         "ticketNumber", savedTicket.getTicketNumber(),
                         "status", savedTicket.getStatus().name(),
                         "categoryId", category.getId(),
-                        "supportTeamId", category.getSupportTeam().getId()),
+                        "supportTeamId", category.getSupportTeam().getId(),
+                        "requiresApproval", category.isRequiresApproval()),
                 "Ticket created");
+
+        if (category.isRequiresApproval()) {
+            TicketApprovalEntity approval = new TicketApprovalEntity();
+            approval.setTicket(savedTicket);
+            approval.setRequestedBy(requester);
+            approval.setStatus(ApprovalStatus.PENDING);
+            TicketApprovalEntity savedApproval = approvalRepository.saveAndFlush(approval);
+
+            eventPublisher.publishEvent(new ApprovalRequestedEvent(
+                    savedApproval.getId(),
+                    savedTicket.getId(),
+                    savedTicket.getTicketNumber(),
+                    savedTicket.getSupportTeam().getId(),
+                    requester.getId()));
+        }
+
+        publishTicketEvent(NotificationType.TICKET_CREATED, savedTicket, requester);
 
         return mapper.toResponse(savedTicket);
     }
@@ -185,7 +213,7 @@ public class TicketService {
 
         validateSearchRequest(request);
 
-        Specification<TicketEntity> specification = buildAccessSpecification().and(buildSpecification(request));
+        Specification<TicketEntity> specification = buildAccessSpecification().and(buildFilterSpecification(request));
 
         Pageable pageable = buildPageable(request);
 
@@ -236,23 +264,6 @@ public class TicketService {
         return new TicketStatusSummary(total, counts);
     }
 
-    // CSV export uses the same filtering and sorting
-    public String exportTickets(TicketSearchRequest request) {
-
-        validateSearchRequest(request);
-
-        Specification<TicketEntity> specification = buildAccessSpecification().and(buildSpecification(request));
-
-        Sort sort = buildSort(request);
-
-        List<TicketEntity> tickets = ticketRepository.findAll(specification, sort);
-
-        log.info("Exporting {} tickets to CSV", tickets.size());
-
-        return csvExporter.export(tickets);
-    }
-
-    // Assign / Reassign Ticket
     @Transactional
     public TicketResponse assignTicket(Long ticketId, AssignTicketRequest request) {
 
@@ -289,6 +300,7 @@ public class TicketService {
         if (!membership.getMemberRole().equalsIgnoreCase("AGENT"))
             throw new IllegalStateException("Support team member must have AGENT role");
 
+        boolean reassignment = ticket.getAssignee() != null;
         Map<String, Object> oldValues = new HashMap<>();
         oldValues.put("assigneeId", ticket.getAssignee() != null ? ticket.getAssignee().getId() : null);
 
@@ -301,12 +313,19 @@ public class TicketService {
         historyService.record(
                 ticket,
                 actor,
-                "ASSIGN",
+                reassignment ? "REASSIGN" : "ASSIGN",
                 oldValues,
                 newValues,
                 "Ticket assigned to " + assignee.getFullName());
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        String auditAction = reassignment ? "TICKET_REASSIGNED" : "TICKET_ASSIGNED";
+        auditLogService.recordInTransaction(actor, auditAction, "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(
+                reassignment ? NotificationType.TICKET_REASSIGNED : NotificationType.TICKET_ASSIGNED,
+                savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Start Working
@@ -316,20 +335,10 @@ public class TicketService {
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
 
-        System.out.println("=== START DEBUG ===");
-        System.out.println("Authenticated username: " + actor.getUsername());
-        System.out.println("Actor ID: " + actor.getId());
-        System.out.println("Actor roles: " +
-                actor.getRoles().stream()
-                        .map(RoleEntity::getCode)
-                        .toList());
-        System.out.println("Ticket ID: " + ticket.getId());
-        System.out.println("Requester ID: " + ticket.getRequester().getId());
-        System.out.println("Ticket status: " + ticket.getStatus());
-
         requireRole(actor, "AGENT");
         requireAssignedAgent(actor, ticket);
         requireStatus(ticket, TicketStatus.OPEN);
+        requireApprovalBeforeWork(ticket);
 
         Map<String, Object> oldValues = new HashMap<>();
         oldValues.put("status", ticket.getStatus().name());
@@ -348,7 +357,11 @@ public class TicketService {
                 newValues,
                 "Agent started working on the ticket");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Hold
@@ -379,7 +392,11 @@ public class TicketService {
                 ticket, actor, "HOLD", oldValues, newValues,
                 "Ticket placed on hold");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Continue
@@ -408,7 +425,11 @@ public class TicketService {
                 ticket, actor, "CONTINUE_WORKING", oldValues, newValues,
                 "Agent resumed working on the ticket");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Resolve
@@ -442,7 +463,11 @@ public class TicketService {
                 ticket, actor, "RESOLVE", oldValues, newValues,
                 "Ticket resolved by assigned agent");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_RESOLVED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Reopen
@@ -451,17 +476,6 @@ public class TicketService {
 
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
-
-        System.out.println("=== REOPEN DEBUG ===");
-        System.out.println("Authenticated username: " + actor.getUsername());
-        System.out.println("Actor ID: " + actor.getId());
-        System.out.println("Actor roles: " +
-                actor.getRoles().stream()
-                        .map(RoleEntity::getCode)
-                        .toList());
-        System.out.println("Ticket ID: " + ticket.getId());
-        System.out.println("Requester ID: " + ticket.getRequester().getId());
-        System.out.println("Ticket status: " + ticket.getStatus());
 
         requireRole(actor, "REQUESTER");
         requireRequester(actor, ticket);
@@ -482,7 +496,11 @@ public class TicketService {
                 ticket, actor, "REOPEN", oldValues, newValues,
                 "Requester reopened the ticket");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_REOPENED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Confirm Resolution
@@ -491,17 +509,6 @@ public class TicketService {
 
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(ticketId);
-
-        System.out.println("=== CONFIRM DEBUG ===");
-        System.out.println("Authenticated username: " + actor.getUsername());
-        System.out.println("Actor ID: " + actor.getId());
-        System.out.println("Actor roles: " +
-                actor.getRoles().stream()
-                        .map(RoleEntity::getCode)
-                        .toList());
-        System.out.println("Ticket ID: " + ticket.getId());
-        System.out.println("Requester ID: " + ticket.getRequester().getId());
-        System.out.println("Ticket status: " + ticket.getStatus());
 
         requireRole(actor, "REQUESTER");
         requireRequester(actor, ticket);
@@ -521,7 +528,11 @@ public class TicketService {
                 ticket, actor, "CONFIRM_RESOLUTION", oldValues, newValues,
                 "Requester confirmed ticket resolution");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     // Cancel
@@ -531,7 +542,8 @@ public class TicketService {
         validateReason(request);
 
         UserEntity actor = getCurrentActor();
-        TicketEntity ticket = findTicket(ticketId);
+        TicketEntity ticket = ticketRepository.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with ID: " + ticketId));
 
         boolean requester = hasRole(actor, "REQUESTER") && ticket.getRequester().getId().equals(actor.getId());
 
@@ -569,7 +581,11 @@ public class TicketService {
                 ticket, actor, "CANCEL", oldValues, newValues,
                 "Ticket cancelled");
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
+
+        return mapper.toResponse(savedTicket);
     }
 
     public List<TicketHistoryResponse> getTicketHistories(Long ticketId) {
@@ -599,7 +615,28 @@ public class TicketService {
     }
 
     // Helper
-    private Specification<TicketEntity> buildSpecification(TicketSearchRequest request) {
+    private void requireApprovalBeforeWork(TicketEntity ticket) {
+        approvalRepository.findByTicketId(ticket.getId()).ifPresent(approval -> {
+            if (approval.getStatus() != ApprovalStatus.APPROVED) {
+                throw new BusinessRuleException(
+                        "Ticket cannot be started before approval is APPROVED (current: " + approval.getStatus() + ")");
+            }
+        });
+    }
+
+    private void publishTicketEvent(NotificationType type, TicketEntity ticket, UserEntity actor) {
+        eventPublisher.publishEvent(new TicketNotificationEvent(
+                type,
+                ticket.getId(),
+                ticket.getTicketNumber(),
+                ticket.getTitle(),
+                actor != null ? actor.getId() : null,
+                ticket.getRequester() != null ? ticket.getRequester().getId() : null,
+                ticket.getAssignee() != null ? ticket.getAssignee().getId() : null,
+                ticket.getSupportTeam() != null ? ticket.getSupportTeam().getId() : null));
+    }
+
+    public Specification<TicketEntity> buildFilterSpecification(TicketSearchRequest request) {
 
         return Specification.allOf(
                 TicketSpecification.search(request.search()),
@@ -613,9 +650,11 @@ public class TicketService {
                 TicketSpecification.createTo(request.createdTo()));
     }
 
-    private Specification<TicketEntity> buildAccessSpecification() {
-        UserEntity actor = getCurrentActor();
+    public Specification<TicketEntity> buildAccessSpecification() {
+        return buildAccessSpecification(getCurrentActor());
+    }
 
+    public Specification<TicketEntity> buildAccessSpecification(UserEntity actor) {
         if (hasRole(actor, "ADMIN"))
             return Specification.unrestricted();
 
@@ -668,7 +707,7 @@ public class TicketService {
         return Sort.by(sortDirection, entityField).and(Sort.by(Sort.Direction.ASC, "id"));
     }
 
-    private void validateSearchRequest(TicketSearchRequest request) {
+    public void validateSearchRequest(TicketSearchRequest request) {
 
         if (request == null)
             throw new IllegalArgumentException("Ticket search request cannot be null");
@@ -712,18 +751,7 @@ public class TicketService {
     }
 
     public UserEntity getCurrentActor() {
-
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || !authentication.isAuthenticated() || authentication.getName() == null
-                || authentication.getName().equals("anonymousUser"))
-            throw new AccessDeniedException("Authentication is required");
-
-        UserEntity actor = userRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("Authenticated User not found"));
-        if (!actor.isActive())
-            throw new AccessDeniedException("Inactive users cannot access the application");
-        return actor;
+        return currentUserService.getCurrentActor();
     }
 
     public TicketEntity findTicket(Long ticketId) {

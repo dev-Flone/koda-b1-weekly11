@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
+import com.example.HelpDeskManagementSystem.report.service.ReportService;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.exceptions.GlobalExceptionHandling;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
@@ -46,6 +47,8 @@ import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
 class TicketControllerTest {
         @Mock
         TicketService service;
+        @Mock
+        ReportService reportService;
         private MockMvc mockMvc;
         private TicketResponse response;
 
@@ -53,7 +56,7 @@ class TicketControllerTest {
         void setUp() {
                 LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
                 validator.afterPropertiesSet();
-                mockMvc = MockMvcBuilders.standaloneSetup(new TicketController(service))
+                mockMvc = MockMvcBuilders.standaloneSetup(new TicketController(service, reportService))
                                 .setControllerAdvice(new GlobalExceptionHandling())
                                 .setValidator(validator)
                                 .build();
@@ -187,12 +190,14 @@ class TicketControllerTest {
         }
 
         @Test
-        void exportShouldReturnCsvAttachment() throws Exception {
-                when(service.exportTickets(any(TicketSearchRequest.class))).thenReturn("ID,Title\\n1,Internet down\\n");
+        void exportShouldReturnStreamingCsvAttachment() throws Exception {
+                when(reportService.streamTicketReport(any(TicketSearchRequest.class)))
+                                .thenReturn(out -> out.write("ID,Title\n1,Internet down\n".getBytes()));
                 mockMvc.perform(get("/api/tickets/export"))
                                 .andExpect(status().isOk())
                                 .andExpect(header().string("Content-Disposition",
                                                 "attachment; filename=\"tickets.csv\""))
+                                .andExpect(header().string("Cache-Control", "no-store, no-cache, must-revalidate"))
                                 .andExpect(content().contentType("text/csv;charset=UTF-8"));
         }
 }

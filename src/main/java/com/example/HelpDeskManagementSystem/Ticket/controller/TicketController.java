@@ -1,6 +1,7 @@
 package com.example.HelpDeskManagementSystem.ticket.controller;
 
 
+import com.example.HelpDeskManagementSystem.report.service.ReportService;
 import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
 import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
 import com.example.HelpDeskManagementSystem.ticket.dto.TicketResponse;
@@ -13,15 +14,13 @@ import com.example.HelpDeskManagementSystem.ticket.entity.TicketType;
 import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
 import com.example.HelpDeskManagementSystem.tickethistory.dto.TicketHistoryResponse;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +44,7 @@ import lombok.RequiredArgsConstructor;
 public class TicketController {
 
     private final TicketService service;
+    private final ReportService reportService;
 
     // Create
     @PostMapping
@@ -133,9 +133,10 @@ public class TicketController {
         return ResponseEntity.ok(service.searchTickets(request));
     }
 
-    // Export CSV
+    // Export CSV (streaming, role/scope restricted)
     @GetMapping("/export")
-    public ResponseEntity<byte[]> exportTickets(
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERVISOR')")
+    public ResponseEntity<StreamingResponseBody> exportTickets(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) TicketType ticketType,
@@ -160,16 +161,11 @@ public class TicketController {
                 sortBy,
                 direction,
                 0,
-                100);
+                10);
 
-        String csv = service.exportTickets(request);
-
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-                .header(
-                        HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"tickets.csv\"")
-                .body(csv.getBytes(StandardCharsets.UTF_8));
+        var builder = ResponseEntity.ok();
+        ReportService.configureCsvHeaders(builder, "tickets.csv");
+        return builder.body(reportService.streamTicketReport(request));
     }
 
     // Assign / Reassign
