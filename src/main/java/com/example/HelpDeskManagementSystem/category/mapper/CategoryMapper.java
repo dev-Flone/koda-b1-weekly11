@@ -16,6 +16,7 @@ public class CategoryMapper {
         category.setCode(request.code().trim());
         category.setName(request.name());
         category.setDescription(request.description());
+        category.setRequiresApproval(Boolean.TRUE.equals(request.requiresApproval()));
         return category;
     }
 
@@ -23,6 +24,9 @@ public class CategoryMapper {
         category.setCode(request.code().trim());
         category.setName(request.name());
         category.setDescription(request.description());
+        if (request.requiresApproval() != null) {
+            category.setRequiresApproval(request.requiresApproval());
+        }
     }
 
     public CategoryResponse toResponse(CategoryEntity category) {
@@ -32,6 +36,7 @@ public class CategoryMapper {
                 category.getName(),
                 category.getDescription(),
                 category.getSupportTeam() == null ? null : category.getSupportTeam().getId(),
-                category.getSupportTeam() == null ? null : category.getSupportTeam().getName());
+                category.getSupportTeam() == null ? null : category.getSupportTeam().getName(),
+                category.isRequiresApproval());
     }
 }

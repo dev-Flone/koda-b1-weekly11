@@ -45,6 +45,9 @@ public class CategoryEntity {
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    @Column(name = "requires_approval", nullable = false)
+    private boolean requiresApproval = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

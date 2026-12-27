@@ -13,7 +13,12 @@ public record CreateCategoryRequest(
 
         @Size(max = 255) String description,
 
-        @NotNull(message = "Support team ID is required") @Positive Long supportTeamId
+        @NotNull(message = "Support team ID is required") @Positive Long supportTeamId,
+
+        Boolean requiresApproval
 ) {
 
+    public CreateCategoryRequest(String code, String name, String description, Long supportTeamId) {
+        this(code, name, description, supportTeamId, false);
+    }
 }
