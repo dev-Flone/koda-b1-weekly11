@@ -10,10 +10,13 @@ import com.example.HelpDeskManagementSystem.ticketcomment.repository.TicketComme
 import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.HelpDeskManagementSystem.notification.entity.NotificationType;
+import com.example.HelpDeskManagementSystem.notification.event.TicketNotificationEvent;
 import com.example.HelpDeskManagementSystem.ticketcomment.dto.CreateTicketCommentRequest;
 import com.example.HelpDeskManagementSystem.ticketcomment.dto.TicketCommentResponse;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
@@ -28,6 +31,7 @@ public class TicketCommentService {
     private final TicketCommentRepository commentRepository;
     private final TicketService ticketService;
     private final TicketCommentMapper mapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Create
     @Transactional
@@ -54,6 +58,18 @@ public class TicketCommentService {
         comment.setInternal(request.internal());
 
         TicketCommentEntity saved = commentRepository.save(comment);
+
+        if (!saved.isInternal()) {
+            eventPublisher.publishEvent(new TicketNotificationEvent(
+                    NotificationType.NEW_PUBLIC_REPLY,
+                    ticket.getId(),
+                    ticket.getTicketNumber(),
+                    ticket.getTitle(),
+                    actor.getId(),
+                    ticket.getRequester() != null ? ticket.getRequester().getId() : null,
+                    ticket.getAssignee() != null ? ticket.getAssignee().getId() : null,
+                    ticket.getSupportTeam() != null ? ticket.getSupportTeam().getId() : null));
+        }
 
         return mapper.toResponse(saved);
     }
