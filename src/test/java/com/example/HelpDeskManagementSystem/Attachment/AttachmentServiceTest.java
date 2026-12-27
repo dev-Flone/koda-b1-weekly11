@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,22 +24,25 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.lenient;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import com.example.HelpDeskManagementSystem.attachment.AttachmentDownload;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentRepository;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentResponse;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentService;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentValidator;
-import com.example.HelpDeskManagementSystem.ticket.TicketAttachmentEntity;
-import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
-import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
-import com.example.HelpDeskManagementSystem.user.UserEntity;
-import com.example.HelpDeskManagementSystem.user.UserRepository;
+import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentDownload;
+import com.example.HelpDeskManagementSystem.ticketattachment.repository.AttachmentRepository;
+import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentResponse;
+import com.example.HelpDeskManagementSystem.ticketattachment.service.AttachmentService;
+import com.example.HelpDeskManagementSystem.ticketattachment.validation.AttachmentValidator;
+import com.example.HelpDeskManagementSystem.ticketattachment.entity.TicketAttachmentEntity;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticketcomment.entity.TicketCommentEntity;
+import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
+import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
+import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 
-import jakarta.persistence.EntityNotFoundException;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class AttachmentServiceTest {
@@ -47,10 +51,7 @@ class AttachmentServiceTest {
     AttachmentRepository attachmentRepository;
 
     @Mock
-    TicketRepository ticketRepository;
-
-    @Mock
-    UserRepository userRepository;
+    TicketService ticketService;
 
     @Mock
     AttachmentValidator validator;
@@ -67,8 +68,7 @@ class AttachmentServiceTest {
 
         service = new AttachmentService(
                 attachmentRepository,
-                ticketRepository,
-                userRepository,
+                ticketService,
                 validator,
                 storagePath);
 
@@ -78,6 +78,7 @@ class AttachmentServiceTest {
         uploader = new UserEntity();
         uploader.setId(10L);
         uploader.setUsername("agent.it01");
+        lenient().when(ticketService.getCurrentActor()).thenReturn(uploader);
     }
 
     @AfterEach
@@ -93,7 +94,6 @@ class AttachmentServiceTest {
                         null,
                         List.of()));
 
-        when(userRepository.findByUsername("agent.it01")).thenReturn(Optional.of(uploader));
     }
 
     private TicketAttachmentEntity createAttachment(
@@ -133,8 +133,7 @@ class AttachmentServiceTest {
 
         authenticatedUploader();
 
-        when(ticketRepository.findById(7L))
-                .thenReturn(Optional.of(ticket));
+        when(ticketService.findTicket(7L)).thenReturn(ticket);
 
         when(validator.detectMimeType(file))
                 .thenReturn("application/pdf");
@@ -176,11 +175,11 @@ class AttachmentServiceTest {
                 "application/pdf",
                 new byte[] { 1 });
 
-        when(ticketRepository.findById(7L))
-                .thenReturn(Optional.empty());
+        when(ticketService.findTicket(7L))
+                .thenThrow(new ResourceNotFoundException("Ticket not found"));
 
         assertThrows(
-                EntityNotFoundException.class,
+                ResourceNotFoundException.class,
                 () -> service.upload(7L, file));
 
         verify(validator, never()).validate(any());
@@ -200,8 +199,7 @@ class AttachmentServiceTest {
 
         authenticatedUploader();
 
-        when(ticketRepository.findById(7L))
-                .thenReturn(Optional.of(ticket));
+        when(ticketService.findTicket(7L)).thenReturn(ticket);
 
         when(validator.detectMimeType(file))
                 .thenReturn("application/pdf");
@@ -229,8 +227,7 @@ class AttachmentServiceTest {
                 "application/pdf",
                 100L);
 
-        when(ticketRepository.existsById(7L))
-                .thenReturn(true);
+        when(ticketService.findTicket(7L)).thenReturn(ticket);
 
         when(attachmentRepository.findByTicket_Id(7L))
                 .thenReturn(List.of(attachment));
@@ -246,11 +243,11 @@ class AttachmentServiceTest {
     @Test
     void findByTicketIdShouldFailWhenTicketMissing() {
 
-        when(ticketRepository.existsById(7L))
-                .thenReturn(false);
+        when(ticketService.findTicket(7L))
+                .thenThrow(new ResourceNotFoundException("Ticket not found"));
 
         assertThrows(
-                EntityNotFoundException.class,
+                ResourceNotFoundException.class,
                 () -> service.findByTicketId(7L));
 
         verify(attachmentRepository, never())
@@ -288,8 +285,32 @@ class AttachmentServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                ResourceNotFoundException.class,
                 () -> service.download(404L));
+    }
+
+    @Test
+    void requesterCannotDownloadAttachmentFromInternalComment() {
+        UserEntity requester = new UserEntity();
+        requester.setId(12L);
+        RoleEntity requesterRole = new RoleEntity();
+        requesterRole.setCode("REQUESTER");
+        requester.setRoles(Set.of(requesterRole));
+
+        TicketCommentEntity internalComment = new TicketCommentEntity();
+        internalComment.setInternal(true);
+        TicketAttachmentEntity attachment = createAttachment(
+                3L,
+                "internal.pdf",
+                "internal.pdf",
+                "application/pdf",
+                3L);
+        attachment.setComment(internalComment);
+
+        when(ticketService.getCurrentActor()).thenReturn(requester);
+        when(attachmentRepository.findById(3L)).thenReturn(Optional.of(attachment));
+
+        assertThrows(AccessDeniedException.class, () -> service.download(3L));
     }
 
     @Test
@@ -306,7 +327,7 @@ class AttachmentServiceTest {
                 .thenReturn(Optional.of(attachment));
 
         assertThrows(
-                EntityNotFoundException.class,
+                ResourceNotFoundException.class,
                 () -> service.download(2L));
     }
 
@@ -340,7 +361,7 @@ class AttachmentServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                ResourceNotFoundException.class,
                 () -> service.delete(404L));
     }
 }

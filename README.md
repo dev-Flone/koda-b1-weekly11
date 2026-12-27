@@ -93,48 +93,68 @@ Format file yang didukung: PDF, PNG, JPG, dan JPEG.
 
 ## Struktur Proyek
 
-Proyek menggunakan struktur berlapis dengan package yang dikelompokkan berdasarkan tanggung jawab masing-masing.
+Kode dikelompokkan berdasarkan fitur, kemudian berdasarkan layer. Ticket comments, attachments, dan histories merupakan fitur terpisah agar tanggung jawab ticket tetap terfokus.
 
 ```text
 HelpDeskManagementSystem/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/HelpDeskManagementSystem/
-│   │   │   ├── aspect/
-│   │   │   ├── attachment/
-│   │   │   ├── category/
+│   │   │   ├── auth/{controller,service}/
+│   │   │   ├── category/{controller,dto,entity,mapper,repository,service}/
+│   │   │   ├── role/{controller,entity,repository,service}/
+│   │   │   ├── supportteam/{controller,entity,mapper,repository,service}/
+│   │   │   ├── supportteammember/{controller,entity,mapper,repository,service}/
+│   │   │   ├── ticket/{controller,dto,entity,mapper,query,repository,service}/
+│   │   │   ├── ticketattachment/{controller,dto,entity,repository,service}/
+│   │   │   ├── ticketcomment/{controller,dto,entity,mapper,repository,service}/
+│   │   │   ├── tickethistory/{dto,entity,mapper,repository,service}/
+│   │   │   ├── user/{controller,entity,repository,security,service}/
 │   │   │   ├── config/
 │   │   │   ├── exceptions/
-│   │   │   ├── filter/
-│   │   │   ├── interceptor/
-│   │   │   ├── role/
-│   │   │   ├── runner/
-│   │   │   ├── supportteam/
-│   │   │   ├── ticket/
-│   │   │   └── user/
+│   │   │   └── ...
 │   │   └── resources/
+│   │       ├── db/migration/
+│   │       ├── db/dev/
+│   │       └── Http/
 │   └── test/
-├── storage/
 ├── pom.xml
 └── README.md
 ```
 
-### Tanggung Jawab Package
+Setiap fitur memiliki layer yang sesuai, seperti controller untuk HTTP, service untuk aturan bisnis, repository untuk persistence, entity untuk model database, serta DTO/mapper untuk kontrak API. File lampiran disimpan di filesystem; metadata tiket dan fitur lainnya disimpan di PostgreSQL.
 
-| Package | Tanggung Jawab |
-|---|---|
-| `aspect` | Monitoring waktu eksekusi service |
-| `attachment` | Pengelolaan, validasi, dan penyimpanan lampiran |
-| `category` | Entity, repository, service, controller, dan DTO kategori |
-| `config` | Konfigurasi aplikasi, CORS, storage, dan Scalar |
-| `exceptions` | Global exception handling dan custom exception |
-| `filter` | Request logging dan security headers |
-| `interceptor` | Logging siklus pemrosesan HTTP request |
-| `role` | Entity, repository, dan service role |
-| `runner` | Informasi saat aplikasi dijalankan |
-| `supportteam` | Entity, repository, dan service support team |
-| `ticket` | Entity, repository, service, controller, pencarian, pagination, dan ekspor CSV |
-| `user` | Entity, repository, dan service user |
+## Database dan Konfigurasi
+
+Aplikasi memakai PostgreSQL untuk persistence dan Flyway untuk versioning schema. Hibernate memakai `ddl-auto=validate`; perubahan schema harus dibuat sebagai migrasi baru, bukan dibuat otomatis oleh Hibernate. Jangan mengubah migrasi Flyway yang sudah pernah dijalankan pada database; tambahkan versi migrasi baru.
+
+Profile `dev` menjalankan migrasi umum dari `db/migration` dan seed khusus development dari `db/dev`. Profile `prod` hanya memakai migrasi umum. Migrasi historis V4 pernah membuat sample accounts pada database lama; file migrasi itu tetap dipertahankan agar checksum Flyway tetap valid. Migrasi terbaru menonaktifkan akun legacy tersebut di semua profile, lalu mengaktifkannya kembali hanya pada profile `dev`.
+
+Salin `.env.example` ke `.env`, lalu atur nilai lokal yang diperlukan (jangan commit `.env`):
+
+```properties
+SPRING_PROFILES_ACTIVE=dev
+DB_URL=jdbc:postgresql://localhost:5432/helpdesk_db
+DB_USERNAME=helpdesk
+DB_PASSWORD=<password-lokal>
+JWT_SECRET=<secret-acak-minimal-32-byte>
+```
+
+`DB_POOL_MAX_SIZE` dan `DB_POOL_MIN_IDLE` dapat diatur untuk konfigurasi connection pool. Profile `prod` juga memerlukan `CORS_ALLOWED_ORIGIN`. Buat database dan user PostgreSQL sebelum menjalankan aplikasi.
+
+Jalankan menggunakan profile dev:
+
+```bash
+mvn spring-boot:run
+```
+
+Profile production:
+
+```bash
+mvn spring-boot:run "-Dspring-boot.run.profiles=prod"
+```
+
+Jangan gunakan kredensial sample atau secret development untuk deployment.
 
 ---
 
@@ -168,57 +188,15 @@ Masuk ke direktori proyek:
 cd HelpDeskManagementSystem
 ```
 
-## Menjalankan Aplikasi
+## URL Aplikasi
 
-Secara default, aplikasi menggunakan profile `dev`.
-Profile ini memerlukan PostgreSQL yang dapat diakses melalui environment variable `DB_URL`, `DB_USERNAME`, dan `DB_PASSWORD`. Flyway menjalankan migrasi schema saat aplikasi mulai.
-
-Jalankan aplikasi menggunakan Maven:
-
-```bash
-mvn spring-boot:run
-```
-
-Aplikasi akan berjalan pada:
+Aplikasi berjalan pada:
 
 ```text
 http://localhost:8080
 ```
 
-Untuk menjalankan aplikasi menggunakan profile production:
-
-```bash
-mvn spring-boot:run "-Dspring-boot.run.profiles=prod"
-```
-
-Pastikan konfigurasi production dan environment variable yang diperlukan sudah disiapkan sebelum menjalankan profile tersebut.
-
----
-
-## Konfigurasi Aplikasi
-
-Konfigurasi aplikasi dikelola menggunakan Spring Boot Properties.
-
-### Konfigurasi Umum
-
-Konfigurasi dasar aplikasi:
-
-```properties
-spring.application.name=HelpDeskManagementSystem
-
-app.storage.location=./storage/attachments
-app.storage.max-file-size=5MB
-
-spring.servlet.multipart.enabled=true
-spring.servlet.multipart.max-file-size=5MB
-spring.servlet.multipart.max-request-size=6MB
-
-spring.profiles.active=${SPRING_PROFILES_ACTIVE:dev}
-```
-
-### Konfigurasi CORS
-
-Pada lingkungan development, aplikasi mengizinkan origin berikut:
+Konfigurasi CORS development mengizinkan origin berikut:
 
 ```text
 http://localhost:5173
@@ -239,7 +217,7 @@ Content-Type, Authorization, Accept, X-Correlation-ID
 
 ### Penyimpanan Lampiran
 
-Direktori penyimpanan lampiran secara default:
+Direktori default yang dikonfigurasi untuk penyimpanan file lampiran:
 
 ```text
 ./storage/attachments
@@ -299,7 +277,44 @@ Contoh request:
 GET /api/tickets?search=network&priority=HIGH&status=OPEN&page=0&size=10
 ```
 
-Pembuatan tiket memerlukan `categoryId`, `requesterId`, `title`, `description`, dan `priority`.
+Pembuatan tiket memerlukan `categoryId`, `title`, `description`, `ticketType`, dan `priority`. Identitas requester diambil dari access token JWT; client tidak mengirim `requesterId`.
+
+### Ringkasan dan Workflow Ticket
+
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| GET | `/api/tickets/summary` | Jumlah tiket per status dan total, dibatasi sesuai akses pengguna |
+| POST | `/api/tickets/{id}/assign` | Supervisor menugaskan agent |
+| POST | `/api/tickets/{id}/start` | Agent mulai mengerjakan |
+| POST | `/api/tickets/{id}/hold` | Agent menahan tiket dengan alasan |
+| POST | `/api/tickets/{id}/continue` | Agent melanjutkan pekerjaan |
+| POST | `/api/tickets/{id}/resolve` | Agent menyelesaikan tiket dengan ringkasan |
+| POST | `/api/tickets/{id}/reopen` | Requester membuka kembali tiket yang resolved |
+| POST | `/api/tickets/{id}/confirm` | Requester mengonfirmasi penyelesaian |
+| POST | `/api/tickets/{id}/cancel` | Membatalkan tiket dengan alasan |
+| GET | `/api/tickets/{id}/histories` | Melihat riwayat perubahan ticket |
+| POST/GET | `/api/tickets/{ticketId}/comments` | Membuat/membaca komentar dan internal note |
+
+Response ringkasan berisi `total` dan `counts` untuk setiap status (`OPEN`, `IN_PROGRESS`, `PENDING`, `RESOLVED`, `CLOSED`, `CANCELLED`).
+
+### Autentikasi dan Akses
+
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| POST | `/api/auth/login` | Login dan memperoleh bearer JWT |
+| GET | `/api/auth/me` | Melihat identitas user yang sedang login |
+| POST | `/api/auth/register` | Registrasi requester pada profile development saja |
+
+Gunakan header `Authorization: Bearer <token>` untuk endpoint terlindungi. Scope ticket mengikuti role:
+
+| Role | Akses data ticket |
+|---|---|
+| `REQUESTER` | Ticket yang dibuat sendiri |
+| `AGENT` | Ticket yang ditugaskan kepada agent |
+| `SUPERVISOR` | Ticket dari support team yang diawasi |
+| `ADMIN` | Seluruh ticket |
+
+Assignment dan perubahan ticket menggunakan field `version` dari response untuk mendeteksi update bersamaan. Perubahan status dilakukan melalui workflow ticket agar aturan transisi dan history tetap diterapkan.
 
 ### Category Endpoints
 
@@ -372,28 +387,13 @@ Test suite mencakup:
 
 ## Catatan Penyimpanan Data
 
-Saat ini KodaDesk menggunakan in-memory repository untuk menyimpan data tiket, kategori, dan metadata lampiran.
-
-Hal yang perlu diperhatikan:
-
-- Data tiket dan kategori tidak bersifat persisten dan akan hilang ketika aplikasi dijalankan ulang.
-- Metadata lampiran disimpan di memori.
-- File lampiran yang diunggah disimpan secara fisik pada direktori filesystem yang telah dikonfigurasi.
-- File lampiran secara fisik dapat tetap tersimpan setelah aplikasi restart, meskipun metadata di memori sudah hilang.
-
-Implementasi ini ditujukan untuk mendemonstrasikan arsitektur backend dan pengembangan REST API tanpa memerlukan database eksternal.
+Ticket, category, user, support team, comment, attachment metadata, dan history tersimpan secara persisten di PostgreSQL. Konten file attachment disimpan pada direktori filesystem yang dikonfigurasi dan tidak ikut disimpan di database.
 
 ---
 
 ## Pengembangan Selanjutnya
 
-Beberapa pengembangan yang dapat dipertimbangkan:
-
-- Integrasi database untuk penyimpanan data persisten.
-- Authentication dan role-based authorization.
-- Automated deployment.
-- Centralized monitoring dan logging.
-- Cloud-based attachment storage.
+Untuk contoh request workflow, lihat [`Weekly10.http`](./src/main/resources/Http/Weekly10.http). Endpoint API membutuhkan bearer JWT kecuali endpoint autentikasi dan resource yang dikonfigurasi untuk publik. Registration hanya aktif di profile development. Akses ticket dibatasi berdasarkan role dan kepemilikan/tim; status ticket harus diubah melalui endpoint workflow, bukan update umum.
 
 ---
 

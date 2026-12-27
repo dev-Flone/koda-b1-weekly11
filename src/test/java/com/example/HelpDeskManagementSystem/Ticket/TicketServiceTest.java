@@ -13,37 +13,51 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.HashSet;
+import java.util.Set;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.lenient;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
-import com.example.HelpDeskManagementSystem.category.CategoryEntity;
-import com.example.HelpDeskManagementSystem.category.CategoryRepository;
+import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
+import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
+import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
+import com.example.HelpDeskManagementSystem.supportteammember.repository.SupportTeamMemberRepository;
+import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
-import com.example.HelpDeskManagementSystem.ticket.CreateTicketRequest;
-import com.example.HelpDeskManagementSystem.ticket.Priority;
-import com.example.HelpDeskManagementSystem.ticket.TicketCsvExporter;
-import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
-import com.example.HelpDeskManagementSystem.ticket.TicketMapper;
-import com.example.HelpDeskManagementSystem.ticket.TicketPageResponse;
-import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
-import com.example.HelpDeskManagementSystem.ticket.TicketResponse;
-import com.example.HelpDeskManagementSystem.ticket.TicketSearchRequest;
-import com.example.HelpDeskManagementSystem.ticket.TicketService;
-import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
-import com.example.HelpDeskManagementSystem.ticket.UpdateTicketRequest;
-import com.example.HelpDeskManagementSystem.user.UserEntity;
-import com.example.HelpDeskManagementSystem.user.UserRepository;
+import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.entity.Priority;
+import com.example.HelpDeskManagementSystem.ticket.query.TicketCsvExporter;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.mapper.TicketMapper;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
+import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketResponse;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketSearchRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusSummary;
+import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketType;
+import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
+import com.example.HelpDeskManagementSystem.tickethistory.service.TicketHistoryService;
+import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
+import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class TicketServiceTest {
@@ -56,6 +70,10 @@ class TicketServiceTest {
     private UserRepository userRepository;
     @Mock
     private TicketCsvExporter csvExporter;
+    @Mock
+    private SupportTeamMemberRepository memberRepository;
+    @Mock
+    private TicketHistoryService historyService;
     @Mock
     private TicketMapper mapper;
     @InjectMocks
@@ -74,6 +92,12 @@ class TicketServiceTest {
         requester.setFullName("Alex");
         requester.setEmail("alex@example.com");
         requester.setActive(true);
+        RoleEntity requesterRole = new RoleEntity();
+        requesterRole.setCode("REQUESTER");
+        requester.setRoles(new HashSet<>(Set.of(requesterRole)));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("requester", null, List.of()));
+        lenient().when(userRepository.findByUsername("requester")).thenReturn(Optional.of(requester));
 
         supportTeam = new SupportTeamEntity();
         supportTeam.setId(4L);
@@ -96,38 +120,51 @@ class TicketServiceTest {
         ticket.setCategory(category);
         ticket.setSupportTeam(supportTeam);
         ticket.setPriority(Priority.HIGH);
+        ticket.setTicketType(TicketType.INCIDENT);
         ticket.setStatus(TicketStatus.OPEN);
+        ticket.setVersion(0L);
         ticket.setCreatedAt(Instant.parse("2026-01-01T00:00:00Z"));
 
         response = new TicketResponse(10L, "TKT-12345678", "Internet down", "No connection",
-                "Alex", "Network", "IT Support", null, Priority.HIGH, TicketStatus.OPEN,
-                ticket.getCreatedAt(), null);
+                "Alex", "Network", "IT Support", null, Priority.HIGH, TicketType.INCIDENT, TicketStatus.OPEN,
+                0L, ticket.getCreatedAt(), null);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
     void createShouldSaveTicketWithGeneratedNumber() {
         CreateTicketRequest request = new CreateTicketRequest(
-                "Internet down", "No connection", 1L, 5L, Priority.HIGH);
-        when(userRepository.findById(5L)).thenReturn(Optional.of(requester));
+                "Internet down", "No connection", 1L, TicketType.INCIDENT, Priority.HIGH);
         when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
         when(mapper.toEntity(request, requester, category)).thenReturn(ticket);
         when(ticketRepository.existsByTicketNumber(anyString())).thenReturn(false);
-        when(ticketRepository.save(ticket)).thenReturn(ticket);
+        when(ticketRepository.saveAndFlush(ticket)).thenReturn(ticket);
         when(mapper.toResponse(ticket)).thenReturn(response);
 
         assertEquals(response, ticketService.createTicket(request));
         assertTrue(ticket.getTicketNumber().matches("TKT-[A-F0-9]{8}"));
-        verify(ticketRepository).save(ticket);
+        verify(ticketRepository).saveAndFlush(ticket);
+        verify(historyService).record(any(), any(), anyString(), any(), any(), anyString());
     }
 
     @Test
-    void createShouldRejectMissingRequester() {
+    void createUsesAuthenticatedRequesterInsteadOfClientIdentity() {
         CreateTicketRequest request = new CreateTicketRequest(
-                "Internet down", "No connection", 1L, 404L, Priority.HIGH);
-        when(userRepository.findById(404L)).thenReturn(Optional.empty());
+                "Internet down", "No connection", 1L, TicketType.INCIDENT, Priority.HIGH);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
+        when(ticketRepository.existsByTicketNumber(anyString())).thenReturn(false);
+        when(ticketRepository.saveAndFlush(any(TicketEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.toEntity(request, requester, category)).thenReturn(ticket);
+        when(mapper.toResponse(ticket)).thenReturn(response);
 
-        assertThrows(ResourceNotFoundException.class, () -> ticketService.createTicket(request));
-        verify(ticketRepository, never()).save(ticket);
+        ticketService.createTicket(request);
+
+        assertEquals(requester, ticket.getRequester());
+        verify(userRepository, never()).findById(any());
     }
 
     @Test
@@ -144,17 +181,40 @@ class TicketServiceTest {
     }
 
     @Test
+    void findByIdShouldRejectAnotherRequestersTicket() {
+        UserEntity otherRequester = new UserEntity();
+        otherRequester.setId(6L);
+        ticket.setRequester(otherRequester);
+        when(ticketRepository.findById(10L)).thenReturn(Optional.of(ticket));
+
+        assertThrows(AccessDeniedException.class, () -> ticketService.findById(10L));
+        verify(mapper, never()).toResponse(any(TicketEntity.class));
+    }
+
+    @Test
     void updateShouldUpdateAndSaveTicket() {
         UpdateTicketRequest request = new UpdateTicketRequest(
-                "Updated", "Updated description", 1L, Priority.CRITICAL, TicketStatus.IN_PROGRESS);
+                "Updated", "Updated description", 1L, Priority.CRITICAL, 0L);
         when(ticketRepository.findById(10L)).thenReturn(Optional.of(ticket));
         when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
-        when(ticketRepository.save(ticket)).thenReturn(ticket);
+        when(ticketRepository.saveAndFlush(ticket)).thenReturn(ticket);
         when(mapper.toResponse(ticket)).thenReturn(response);
 
         assertEquals(response, ticketService.updateTicket(10L, request));
         verify(mapper).updateEntity(ticket, request, category);
-        verify(ticketRepository).save(ticket);
+        verify(ticketRepository).saveAndFlush(ticket);
+    }
+
+    @Test
+    void updateShouldRejectStaleVersionBeforeLoadingCategory() {
+        UpdateTicketRequest request = new UpdateTicketRequest(
+                "Updated", "Updated description", 1L, Priority.CRITICAL, 1L);
+        when(ticketRepository.findById(10L)).thenReturn(Optional.of(ticket));
+
+        assertThrows(BusinessRuleException.class, () -> ticketService.updateTicket(10L, request));
+
+        verify(categoryRepository, never()).findById(any());
+        verify(ticketRepository, never()).saveAndFlush(any(TicketEntity.class));
     }
 
     @Test
@@ -206,6 +266,20 @@ class TicketServiceTest {
         assertThrows(IllegalArgumentException.class, () -> ticketService.searchTickets(
                 new TicketSearchRequest(null, null, null, null, null, null, null, null, null, "unknown", "ASC", 0,
                         10)));
+    }
+
+    @Test
+    void summarizeTicketsShouldReturnAllStatusesWithinRequesterScope() {
+        when(ticketRepository.summarizeByRequesterId(requester.getId()))
+                .thenReturn(List.of(new TicketStatusCount(TicketStatus.OPEN, 2L)));
+
+        TicketStatusSummary summary = ticketService.summarizeTickets();
+
+        assertEquals(2L, summary.total());
+        assertEquals(2L, summary.counts().get(TicketStatus.OPEN));
+        assertEquals(0L, summary.counts().get(TicketStatus.CLOSED));
+        verify(ticketRepository).summarizeByRequesterId(requester.getId());
+        verify(ticketRepository, never()).summarizeByStatus();
     }
 
     @Test

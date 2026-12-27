@@ -1,0 +1,113 @@
+@baseUrl = http://localhost:8080
+@requesterToken = replace-with-requester-jwt
+@supervisorToken = replace-with-supervisor-jwt
+@agentToken = replace-with-agent-jwt
+@ticketId = 1
+@ticketVersion = 0
+
+### Register a requester (development profile only)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "requester.new",
+  "employeeNumber": "EMP0099",
+  "fullName": "New Requester",
+  "email": "requester.new@example.test",
+  "phone": "081200000099",
+  "password": "ChangeThisPassword123!"
+}
+
+### Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "requester01",
+  "password": "Password123!"
+}
+
+### Current authenticated user
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{requesterToken}}
+
+### Create a Hardware ticket; requester identity comes from the JWT
+POST {{baseUrl}}/api/tickets
+Authorization: Bearer {{requesterToken}}
+Content-Type: application/json
+
+{
+  "title": "Laptop will not start",
+  "description": "Laptop does not power on after connecting the adapter.",
+  "categoryId": 1,
+  "ticketType": "INCIDENT",
+  "priority": "HIGH"
+}
+
+### Filter tickets; result scope is restricted by the authenticated role
+GET {{baseUrl}}/api/tickets?categoryId=1&ticketType=INCIDENT&priority=HIGH&status=OPEN&page=0&size=10
+Authorization: Bearer {{requesterToken}}
+
+### Assign ticket (use the latest version from the ticket response)
+POST {{baseUrl}}/api/tickets/{{ticketId}}/assign
+Authorization: Bearer {{supervisorToken}}
+Content-Type: application/json
+
+{
+  "assigneeId": 3,
+  "version": {{ticketVersion}}
+}
+
+### Start work
+POST {{baseUrl}}/api/tickets/{{ticketId}}/start
+Authorization: Bearer {{agentToken}}
+
+### Add a public reply
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{
+  "content": "I am checking the power adapter and battery.",
+  "internal": false
+}
+
+### Add an internal note
+POST {{baseUrl}}/api/tickets/{{ticketId}}/comments
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{
+  "content": "Keep this troubleshooting note internal to the support team.",
+  "internal": true
+}
+
+### Hold ticket
+POST {{baseUrl}}/api/tickets/{{ticketId}}/hold
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{
+  "reason": "Waiting for a replacement power adapter."
+}
+
+### Continue work
+POST {{baseUrl}}/api/tickets/{{ticketId}}/continue
+Authorization: Bearer {{agentToken}}
+
+### Resolve ticket
+POST {{baseUrl}}/api/tickets/{{ticketId}}/resolve
+Authorization: Bearer {{agentToken}}
+Content-Type: application/json
+
+{
+  "resolutionSummary": "Replaced the faulty adapter and verified successful startup."
+}
+
+### Confirm resolution
+POST {{baseUrl}}/api/tickets/{{ticketId}}/confirm
+Authorization: Bearer {{requesterToken}}
+
+### Negative scenario: invalid bearer token
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer invalid-token

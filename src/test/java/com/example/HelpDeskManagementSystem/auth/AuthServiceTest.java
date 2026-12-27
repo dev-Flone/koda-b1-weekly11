@@ -30,12 +30,13 @@ import com.example.HelpDeskManagementSystem.auth.dto.AuthResponse;
 import com.example.HelpDeskManagementSystem.auth.dto.LoginRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.RegisterRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.UserResponse;
+import com.example.HelpDeskManagementSystem.auth.service.AuthService;
 import com.example.HelpDeskManagementSystem.config.JwtProperties;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
-import com.example.HelpDeskManagementSystem.role.RoleEntity;
-import com.example.HelpDeskManagementSystem.role.RoleRepository;
-import com.example.HelpDeskManagementSystem.user.UserEntity;
-import com.example.HelpDeskManagementSystem.user.UserRepository;
+import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
+import com.example.HelpDeskManagementSystem.role.repository.RoleRepository;
+import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
+import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {

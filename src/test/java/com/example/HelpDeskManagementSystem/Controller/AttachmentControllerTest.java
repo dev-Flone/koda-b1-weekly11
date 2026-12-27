@@ -30,10 +30,10 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.example.HelpDeskManagementSystem.attachment.AttachmentController;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentDownload;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentResponse;
-import com.example.HelpDeskManagementSystem.attachment.AttachmentService;
+import com.example.HelpDeskManagementSystem.ticketattachment.controller.AttachmentController;
+import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentDownload;
+import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentResponse;
+import com.example.HelpDeskManagementSystem.ticketattachment.service.AttachmentService;
 import com.example.HelpDeskManagementSystem.exceptions.GlobalExceptionHandling;
 
 @ExtendWith(MockitoExtension.class)

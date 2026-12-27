@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.util.unit.DataSize;
 
-import com.example.HelpDeskManagementSystem.attachment.AttachmentValidator;
+import com.example.HelpDeskManagementSystem.ticketattachment.validation.AttachmentValidator;
 import com.example.HelpDeskManagementSystem.config.StorageProperties;
 
 class AttachmentValidatorTest {

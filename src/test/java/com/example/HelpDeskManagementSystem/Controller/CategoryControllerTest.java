@@ -24,11 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-import com.example.HelpDeskManagementSystem.category.CategoryController;
-import com.example.HelpDeskManagementSystem.category.CategoryResponse;
-import com.example.HelpDeskManagementSystem.category.CategoryService;
-import com.example.HelpDeskManagementSystem.category.CreateCategoryRequest;
-import com.example.HelpDeskManagementSystem.category.UpdateCategoryRequest;
+import com.example.HelpDeskManagementSystem.category.controller.CategoryController;
+import com.example.HelpDeskManagementSystem.category.dto.CategoryResponse;
+import com.example.HelpDeskManagementSystem.category.service.CategoryService;
+import com.example.HelpDeskManagementSystem.category.dto.CreateCategoryRequest;
+import com.example.HelpDeskManagementSystem.category.dto.UpdateCategoryRequest;
 import com.example.HelpDeskManagementSystem.exceptions.GlobalExceptionHandling;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 

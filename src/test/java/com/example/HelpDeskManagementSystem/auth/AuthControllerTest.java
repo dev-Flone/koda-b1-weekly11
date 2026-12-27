@@ -27,6 +27,8 @@ import com.example.HelpDeskManagementSystem.auth.dto.AuthResponse;
 import com.example.HelpDeskManagementSystem.auth.dto.LoginRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.RegisterRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.UserResponse;
+import com.example.HelpDeskManagementSystem.auth.controller.AuthController;
+import com.example.HelpDeskManagementSystem.auth.service.AuthService;
 import com.example.HelpDeskManagementSystem.config.CorsProperties;
 import com.example.HelpDeskManagementSystem.config.JwtConfiguration;
 import com.example.HelpDeskManagementSystem.config.JwtProperties;

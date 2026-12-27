@@ -6,10 +6,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.example.HelpDeskManagementSystem.ticket.Priority;
-import com.example.HelpDeskManagementSystem.ticket.TicketCsvExporter;
-import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
-import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.entity.Priority;
+import com.example.HelpDeskManagementSystem.ticket.query.TicketCsvExporter;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
 
 class TicketCsvExporterTest {
 

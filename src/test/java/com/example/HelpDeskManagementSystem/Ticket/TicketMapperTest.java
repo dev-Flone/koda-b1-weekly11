@@ -4,15 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-import com.example.HelpDeskManagementSystem.category.CategoryEntity;
-import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
-import com.example.HelpDeskManagementSystem.ticket.CreateTicketRequest;
-import com.example.HelpDeskManagementSystem.ticket.Priority;
-import com.example.HelpDeskManagementSystem.ticket.TicketEntity;
-import com.example.HelpDeskManagementSystem.ticket.TicketMapper;
-import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
-import com.example.HelpDeskManagementSystem.ticket.UpdateTicketRequest;
-import com.example.HelpDeskManagementSystem.user.UserEntity;
+import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
+import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.entity.Priority;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.mapper.TicketMapper;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketType;
+import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
+import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 
 class TicketMapperTest {
 
@@ -20,7 +21,8 @@ class TicketMapperTest {
 
     @Test
     void toEntityShouldSetRequesterCategoryAndInitialStatus() {
-        CreateTicketRequest request = new CreateTicketRequest("Internet down", "No connection", 1L, 3L, Priority.HIGH);
+        CreateTicketRequest request = new CreateTicketRequest(
+                "Internet down", "No connection", 1L, TicketType.INCIDENT, Priority.HIGH);
         UserEntity requester = new UserEntity();
         requester.setId(3L);
         CategoryEntity category = new CategoryEntity();
@@ -35,6 +37,7 @@ class TicketMapperTest {
         assertEquals(category, result.getCategory());
         assertEquals(team, result.getSupportTeam());
         assertEquals(TicketStatus.OPEN, result.getStatus());
+        assertEquals(TicketType.INCIDENT, result.getTicketType());
     }
 
     @Test
@@ -43,8 +46,9 @@ class TicketMapperTest {
         CategoryEntity category = new CategoryEntity();
         SupportTeamEntity team = new SupportTeamEntity();
         category.setSupportTeam(team);
+        ticket.setStatus(TicketStatus.OPEN);
         UpdateTicketRequest request = new UpdateTicketRequest(
-                "Updated", "Updated description", 2L, Priority.CRITICAL, TicketStatus.IN_PROGRESS);
+                "Updated", "Updated description", 2L, Priority.CRITICAL, 0L);
 
         mapper.updateEntity(ticket, request, category);
 
@@ -52,6 +56,6 @@ class TicketMapperTest {
         assertEquals(category, ticket.getCategory());
         assertEquals(team, ticket.getSupportTeam());
         assertEquals(Priority.CRITICAL, ticket.getPriority());
-        assertEquals(TicketStatus.IN_PROGRESS, ticket.getStatus());
+        assertEquals(TicketStatus.OPEN, ticket.getStatus());
     }
 }

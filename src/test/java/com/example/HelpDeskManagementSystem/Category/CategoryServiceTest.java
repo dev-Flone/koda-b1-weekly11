@@ -15,16 +15,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.example.HelpDeskManagementSystem.category.CategoryEntity;
-import com.example.HelpDeskManagementSystem.category.CategoryMapper;
-import com.example.HelpDeskManagementSystem.category.CategoryRepository;
-import com.example.HelpDeskManagementSystem.category.CategoryResponse;
-import com.example.HelpDeskManagementSystem.category.CategoryService;
-import com.example.HelpDeskManagementSystem.category.CreateCategoryRequest;
+import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
+import com.example.HelpDeskManagementSystem.category.mapper.CategoryMapper;
+import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
+import com.example.HelpDeskManagementSystem.category.dto.CategoryResponse;
+import com.example.HelpDeskManagementSystem.category.service.CategoryService;
+import com.example.HelpDeskManagementSystem.category.dto.CreateCategoryRequest;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.supportteam.SupportTeamEntity;
-import com.example.HelpDeskManagementSystem.supportteam.SupportTeamRepository;
-import com.example.HelpDeskManagementSystem.ticket.TicketRepository;
+import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
+import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
+import com.example.HelpDeskManagementSystem.supportteam.repository.SupportTeamRepository;
+import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
 
 @ExtendWith(MockitoExtension.class)
 class CategoryServiceTest {
@@ -86,7 +87,7 @@ class CategoryServiceTest {
         when(categoryRepository.existsById(1L)).thenReturn(true);
         when(ticketRepository.existsByCategory_Id(1L)).thenReturn(true);
 
-        assertThrows(IllegalArgumentException.class, () -> categoryService.deleteCategory(1L));
+        assertThrows(BusinessRuleException.class, () -> categoryService.deleteCategory(1L));
         verify(categoryRepository, never()).deleteById(1L);
     }
 }

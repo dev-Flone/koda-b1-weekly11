@@ -1,9 +1,5 @@
 -- Active: 1796896836276@@127.0.0.1@5432@helpdesk_db
 
--- =========================================================
--- V1: Initial schema for KodaDesk Help Desk Management System
--- Database: PostgreSQL
--- =========================================================
 
 -- 1. USERS
 CREATE TABLE users (

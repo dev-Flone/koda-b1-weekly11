@@ -27,17 +27,20 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
+import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.exceptions.GlobalExceptionHandling;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
-import com.example.HelpDeskManagementSystem.ticket.CreateTicketRequest;
-import com.example.HelpDeskManagementSystem.ticket.Priority;
-import com.example.HelpDeskManagementSystem.ticket.TicketController;
-import com.example.HelpDeskManagementSystem.ticket.TicketPageResponse;
-import com.example.HelpDeskManagementSystem.ticket.TicketResponse;
-import com.example.HelpDeskManagementSystem.ticket.TicketSearchRequest;
-import com.example.HelpDeskManagementSystem.ticket.TicketService;
-import com.example.HelpDeskManagementSystem.ticket.TicketStatus;
-import com.example.HelpDeskManagementSystem.ticket.UpdateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.controller.TicketController;
+import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketResponse;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketSearchRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusSummary;
+import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.entity.Priority;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketType;
+import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
 
 @ExtendWith(MockitoExtension.class)
 class TicketControllerTest {
@@ -56,8 +59,8 @@ class TicketControllerTest {
                                 .build();
 
                 response = new TicketResponse(1L, "TKT-12345678", "Internet down", "No connection",
-                                "Alex", "Network", "IT Support", null, Priority.HIGH, TicketStatus.OPEN,
-                                Instant.parse("2026-01-01T00:00:00Z"), null);
+                                "Alex", "Network", "IT Support", null, Priority.HIGH, TicketType.INCIDENT,
+                                TicketStatus.OPEN, 0L, Instant.parse("2026-01-01T00:00:00Z"), null);
         }
 
         @Test
@@ -68,12 +71,11 @@ class TicketControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                                 {"title":"Internet down","description":"No connection","categoryId":1,
-                                                 "requesterId":5,"priority":"HIGH"}
+                                                 "ticketType":"INCIDENT","priority":"HIGH"}
                                                 """))
                                 .andExpect(status().isCreated())
                                 .andExpect(jsonPath("$.id").value(1))
                                 .andExpect(jsonPath("$.ticketNumber").value("TKT-12345678"));
-
         }
 
         @Test
@@ -82,7 +84,7 @@ class TicketControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                                 {"title":"","description":"","categoryId":0,
-                                                 "requesterId":0,"priority":null}
+                                                 "ticketType":null,"priority":null}
                                                 """))
                                 .andExpect(status().isBadRequest())
                                 .andExpect(jsonPath("$.title").value("Validation Error"));
@@ -95,7 +97,7 @@ class TicketControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                                 {"title":"Internet down","description":"No connection","categoryId":1,
-                                                 "requesterId":5,"priority":"URGENT"}
+                                                 "ticketType":"INCIDENT","priority":"URGENT"}
                                                 """))
                                 .andExpect(status().isBadRequest())
                                 .andExpect(jsonPath("$.title").value("Invalid Request"));
@@ -133,10 +135,25 @@ class TicketControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                                 {"title":"Internet down","description":"No connection","categoryId":1,
-                                                 "priority":"HIGH","status":"OPEN"}
+                                                 "priority":"HIGH","version":0}
                                                 """))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.id").value(1));
+        }
+
+        @Test
+        void staleUpdateShouldReturnConflict() throws Exception {
+                when(service.updateTicket(eq(1L), any(UpdateTicketRequest.class)))
+                                .thenThrow(new BusinessRuleException("Ticket version is stale"));
+
+                mockMvc.perform(put("/api/tickets/1")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                                {"title":"Internet down","description":"No connection","categoryId":1,
+                                                 "priority":"HIGH","version":0}
+                                                """))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.title").value("Business Rule Violation"));
         }
 
         @Test
@@ -155,6 +172,18 @@ class TicketControllerTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.items[0].ticketNumber").value("TKT-12345678"))
                                 .andExpect(jsonPath("$.totalElements").value(1));
+        }
+
+        @Test
+        void summaryShouldReturnStatusCounts() throws Exception {
+                when(service.summarizeTickets()).thenReturn(new TicketStatusSummary(
+                                2L,
+                                java.util.Map.of(TicketStatus.OPEN, 2L)));
+
+                mockMvc.perform(get("/api/tickets/summary"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.total").value(2))
+                                .andExpect(jsonPath("$.counts.OPEN").value(2));
         }
 
         @Test
