@@ -13,11 +13,14 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
 import com.example.HelpDeskManagementSystem.supportteam.repository.SupportTeamRepository;
 import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
+import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +33,8 @@ public class CategoryService {
     private final SupportTeamRepository teamRepository;
     private final TicketRepository ticketRepository;
     private final CategoryMapper mapper;
+    private final AuditLogService auditLogService;
+    private final CurrentUserService currentUserService;
 
     @Transactional
     public CategoryResponse createCategory(CreateCategoryRequest request) {
@@ -41,7 +46,9 @@ public class CategoryService {
         CategoryEntity category = mapper.toEntity(request);
         category.setSupportTeam(team);
         category.setActive(true);
-        return mapper.toResponse(categoryRepository.save(category));
+        CategoryEntity saved = categoryRepository.save(category);
+        audit(actionActor(), "CATEGORY_CREATED", "CATEGORY", String.valueOf(saved.getId()));
+        return mapper.toResponse(saved);
     }
 
     public CategoryResponse findCategoryById(Long id) {
@@ -67,7 +74,9 @@ public class CategoryService {
 
         category.setSupportTeam(findActiveTeam(request.supportTeamId()));
         mapper.updateEntity(category, request);
-        return mapper.toResponse(categoryRepository.save(category));
+        CategoryEntity saved = categoryRepository.saveAndFlush(category);
+        audit(actionActor(), "CATEGORY_UPDATED", "CATEGORY", String.valueOf(saved.getId()));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -125,5 +134,13 @@ public class CategoryService {
     private CategoryEntity findCategory(Long id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + id));
+    }
+
+    private UserEntity actionActor() {
+        return currentUserService.getCurrentActor();
+    }
+
+    private void audit(UserEntity actor, String action, String entityType, String entityId) {
+        auditLogService.recordInTransaction(actor, action, entityType, entityId);
     }
 }

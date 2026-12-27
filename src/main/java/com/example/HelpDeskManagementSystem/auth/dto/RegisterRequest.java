@@ -8,8 +8,6 @@ public record RegisterRequest(
 
         @NotBlank(message = "Username is required") @Size(max = 100) String username,
 
-        @Size(max = 100) String employeeNumber,
-
         @NotBlank(message = "Fullname is required") @Size(max = 150) String fullName,
 
         @NotBlank(message = "Email is required") @Email(message = "Email must be valid") @Size(max = 150) String email,

@@ -3,10 +3,12 @@ package com.example.HelpDeskManagementSystem.user.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -16,10 +18,13 @@ import lombok.RequiredArgsConstructor;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
+    private final CurrentUserService currentUserService;
 
     @Transactional
     public void activate(Long userId) {
         findUser(userId).setActive(true);
+        auditLogService.recordInTransaction(currentUserService.getCurrentActor(), "USER_ACTIVATED", "USER", String.valueOf(userId));
     }
 
     @Transactional
@@ -31,6 +36,7 @@ public class UserService {
             throw new BusinessRuleException("The last active administrator cannot be deactivated");
         }
         user.setActive(false);
+        auditLogService.recordInTransaction(currentUserService.getCurrentActor(), "USER_DEACTIVATED", "USER", String.valueOf(userId));
     }
 
     private UserEntity findUser(Long userId) {

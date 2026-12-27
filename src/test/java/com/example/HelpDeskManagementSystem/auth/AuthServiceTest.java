@@ -31,6 +31,7 @@ import com.example.HelpDeskManagementSystem.auth.dto.LoginRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.RegisterRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.UserResponse;
 import com.example.HelpDeskManagementSystem.auth.service.AuthService;
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.config.JwtProperties;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
@@ -56,6 +57,9 @@ class AuthServiceTest {
     @Mock
     private JwtEncoder jwtEncoder;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     private AuthService authService;
 
     private JwtProperties jwtProperties;
@@ -78,7 +82,8 @@ class AuthServiceTest {
                 passwordEncoder,
                 authenticationManager,
                 jwtEncoder,
-                jwtProperties);
+                jwtProperties,
+                auditLogService);
 
         requesterRole = new RoleEntity();
         requesterRole.setCode("REQUESTER");
@@ -98,7 +103,6 @@ class AuthServiceTest {
     void register_ShouldCreateRequester_WhenRequestIsValid() {
         RegisterRequest request = new RegisterRequest(
                 "johndoe",
-                "EMP-001",
                 "John Doe",
                 "john@example.com",
                 "08123456789",
@@ -118,9 +122,11 @@ class AuthServiceTest {
         assertEquals("johndoe", response.username());
         assertEquals("John Doe", response.fullName());
         assertEquals("john@example.com", response.email());
+        assertTrue(response.employeeNumber().matches("EMP-[A-F0-9]{32}"));
         assertTrue(response.roles().contains("REQUESTER"));
 
         verify(passwordEncoder).encode("password123");
+        verify(userRepository).existsByEmployeeNumber(any(String.class));
         verify(userRepository).save(any(UserEntity.class));
     }
 
@@ -129,7 +135,6 @@ class AuthServiceTest {
 
         RegisterRequest request = new RegisterRequest(
                 "johndoe",
-                null,
                 "John Doe",
                 "john@example.com",
                 null,

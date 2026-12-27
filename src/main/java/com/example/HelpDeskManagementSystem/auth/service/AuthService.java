@@ -3,10 +3,12 @@ package com.example.HelpDeskManagementSystem.auth.service;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -22,6 +24,7 @@ import com.example.HelpDeskManagementSystem.auth.dto.AuthResponse;
 import com.example.HelpDeskManagementSystem.auth.dto.LoginRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.RegisterRequest;
 import com.example.HelpDeskManagementSystem.auth.dto.UserResponse;
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.config.JwtProperties;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
@@ -46,6 +49,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtEncoder jwtEncoder;
     private final JwtProperties jwtProperties;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -54,7 +58,6 @@ public class AuthService {
 
         String username = request.username().trim();
         String email = request.email().trim();
-        String employeeNumber = normalize(request.employeeNumber());
 
         if (userRepository.existsByUsername(username))
             throw new BusinessRuleException("Username is already registered");
@@ -62,16 +65,13 @@ public class AuthService {
         if (userRepository.existsByEmail(email))
             throw new BusinessRuleException("Email is already registered");
 
-        if (employeeNumber != null && userRepository.existsByEmployeeNumber(employeeNumber))
-            throw new BusinessRuleException("Empllyee number is already registered");
-
         RoleEntity requesterRole = roleRepository.findByCode(DEFAULT_ROLE)
                 .orElseThrow(() -> new ResourceNotFoundException("Default role REQUESTER was not found"));
 
         UserEntity user = new UserEntity();
 
         user.setUsername(username);
-        user.setEmployeeNumber(employeeNumber);
+        user.setEmployeeNumber(generateEmployeeNumber());
         user.setFullName(request.fullName().trim());
         user.setEmail(email);
         user.setPhone(normalize(request.phone()));
@@ -84,20 +84,35 @@ public class AuthService {
         return toUserResponse(saved);
     }
 
+    private String generateEmployeeNumber() {
+        String employeeNumber;
+        do {
+            employeeNumber = "EMP-" + UUID.randomUUID().toString().replace("-", "").toUpperCase();
+        } while (userRepository.existsByEmployeeNumber(employeeNumber));
+        return employeeNumber;
+    }
+
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+        UserEntity user;
+        try {
+            var authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            request.username(),
+                            request.password()));
+            user = userRepository.findByUsername(authentication.getName())
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        } catch (AuthenticationException ex) {
+            auditLogService.record(null, "LOGIN_FAILED", "USER", null);
+            throw ex;
+        }
 
-        var authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.username(),
-                        request.password()));
-
-        UserEntity user = userRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        if (!user.isActive())
+        if (!user.isActive()) {
+            auditLogService.record(user.getId(), "LOGIN_FAILED", "USER", String.valueOf(user.getId()));
             throw new BusinessRuleException("Account is inactive");
+        }
 
+        auditLogService.record(user.getId(), "LOGIN_SUCCESS", "USER", String.valueOf(user.getId()));
         return generateToken(user);
     }
 

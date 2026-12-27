@@ -15,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.mapper.CategoryMapper;
 import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
@@ -26,6 +27,8 @@ import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
 import com.example.HelpDeskManagementSystem.supportteam.repository.SupportTeamRepository;
 import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
+import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 @ExtendWith(MockitoExtension.class)
 class CategoryServiceTest {
@@ -38,6 +41,10 @@ class CategoryServiceTest {
     private TicketRepository ticketRepository;
     @Mock
     private CategoryMapper mapper;
+    @Mock
+    private AuditLogService auditLogService;
+    @Mock
+    private CurrentUserService currentUserService;
     @InjectMocks
     private CategoryService categoryService;
 
@@ -61,6 +68,7 @@ class CategoryServiceTest {
         when(mapper.toEntity(request)).thenReturn(entity);
         when(categoryRepository.save(entity)).thenReturn(saved);
         when(mapper.toResponse(saved)).thenReturn(expected);
+        when(currentUserService.getCurrentActor()).thenReturn(new UserEntity());
 
         assertEquals(expected, categoryService.createCategory(request));
         assertEquals(team, entity.getSupportTeam());

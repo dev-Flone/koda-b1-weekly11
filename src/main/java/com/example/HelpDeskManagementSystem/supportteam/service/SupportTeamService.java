@@ -4,11 +4,14 @@ package com.example.HelpDeskManagementSystem.supportteam.service;
 import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
 import com.example.HelpDeskManagementSystem.supportteam.repository.SupportTeamRepository;
 
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -18,6 +21,8 @@ import lombok.RequiredArgsConstructor;
 public class SupportTeamService {
 
     private final SupportTeamRepository teamRepository;
+    private final AuditLogService auditLogService;
+    private final CurrentUserService currentUserService;
 
     public List<SupportTeamEntity> findAll() {
         return teamRepository.findAll();
@@ -50,7 +55,9 @@ public class SupportTeamService {
 
         team.setActive(true);
 
-        return teamRepository.save(team);
+        SupportTeamEntity saved = teamRepository.saveAndFlush(team);
+        audit(saved.getId());
+        return saved;
     }
 
     @Transactional
@@ -70,7 +77,9 @@ public class SupportTeamService {
         existingTeam.setName(updatedTeam.getName());
         existingTeam.setDescription(updatedTeam.getDescription());
 
-        return teamRepository.save(existingTeam);
+        SupportTeamEntity saved = teamRepository.saveAndFlush(existingTeam);
+        audit(saved.getId());
+        return saved;
     }
 
     @Transactional
@@ -78,7 +87,8 @@ public class SupportTeamService {
         SupportTeamEntity team = findById(id);
 
         team.setActive(false);
-        teamRepository.save(team);
+        teamRepository.saveAndFlush(team);
+        audit(id);
     }
 
     @Transactional
@@ -86,7 +96,13 @@ public class SupportTeamService {
         SupportTeamEntity team = findById(id);
 
         team.setActive(true);
-        teamRepository.save(team);
+        teamRepository.saveAndFlush(team);
+        audit(id);
+    }
+
+    private void audit(Long teamId) {
+        auditLogService.recordInTransaction(
+                currentUserService.getCurrentActor(), "SUPPORT_TEAM_CHANGED", "SUPPORT_TEAM", String.valueOf(teamId));
     }
 
     // Helper

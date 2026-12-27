@@ -13,12 +13,14 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
 import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import com.example.HelpDeskManagementSystem.role.dto.UpdateUserRolesRequest;
 import com.example.HelpDeskManagementSystem.role.dto.UserRoleResponse;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
+import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +31,8 @@ public class UserRoleService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final AuditLogService auditLogService;
+    private final CurrentUserService currentUserService;
 
     @Transactional
     public UserRoleResponse updateUserRoles(Long userId, UpdateUserRolesRequest request) {
@@ -73,7 +77,9 @@ public class UserRoleService {
 
         user.setRoles(roles);
 
-        UserEntity saved = userRepository.save(user);
+        UserEntity saved = userRepository.saveAndFlush(user);
+        auditLogService.recordInTransaction(
+                currentUserService.getCurrentActor(), "USER_ROLE_CHANGED", "USER", String.valueOf(saved.getId()));
 
         return toResponse(saved);
     }

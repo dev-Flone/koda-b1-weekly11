@@ -35,7 +35,7 @@ public class UserEntity {
     @Column(nullable = false, unique = true, length = 100)
     private String username;
 
-    @Column(name = "employee_number", unique = true, length = 100)
+    @Column(name = "employee_number", nullable = false, unique = true, length = 50)
     private String employeeNumber;
 
     @Column(name = "full_name", nullable = false, length = 150)
