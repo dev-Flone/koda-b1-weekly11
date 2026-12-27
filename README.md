@@ -279,6 +279,8 @@ GET /api/tickets?search=network&priority=HIGH&status=OPEN&page=0&size=10
 
 Pembuatan tiket memerlukan `categoryId`, `title`, `description`, `ticketType`, dan `priority`. Identitas requester diambil dari access token JWT; client tidak mengirim `requesterId`.
 
+Registrasi requester menerima `username`, `fullName`, `email`, `phone` (opsional), dan `password`. `employeeNumber` dibuat otomatis oleh backend dan dikembalikan pada response; client tidak boleh meminta pengguna mengisinya.
+
 ### Ringkasan dan Workflow Ticket
 
 | Method | Endpoint | Deskripsi |
@@ -388,6 +390,50 @@ Test suite mencakup:
 ## Catatan Penyimpanan Data
 
 Ticket, category, user, support team, comment, attachment metadata, dan history tersimpan secara persisten di PostgreSQL. Konten file attachment disimpan pada direktori filesystem yang dikonfigurasi dan tidak ikut disimpan di database.
+
+---
+
+## Weekly 11 — Approval, Notification, Audit Logging & Streaming Reports
+
+Migrasi Flyway `V10__weekly11_database_extension.sql` menambahkan kolom `categories.requires_approval` serta tabel `ticket_approvals`, `notifications`, dan `audit_logs` (termasuk `correlation_id` pada audit log). Hibernate tetap memakai `ddl-auto=validate`.
+
+### Endpoint Baru
+
+| Method | Endpoint | Akses | Deskripsi |
+|---|---|---|---|
+| GET | `/api/approvals` | SUPERVISOR, ADMIN | Mencari pengajuan approval |
+| GET | `/api/approvals/{id}` | SUPERVISOR, ADMIN | Detail approval dalam scope tim |
+| GET | `/api/approvals/ticket/{ticketId}` | SUPERVISOR, ADMIN | Approval berdasarkan ticket |
+| POST | `/api/approvals/{id}/approve` | SUPERVISOR | Menyetujui approval (`version` wajib) |
+| POST | `/api/approvals/{id}/reject` | SUPERVISOR | Menolak approval (`version` dan `rejectionReason` wajib) |
+| GET | `/api/notifications` | Semua role | Notifikasi milik pengguna sendiri |
+| GET | `/api/notifications/unread-count` | Semua role | Jumlah notifikasi belum dibaca |
+| PATCH | `/api/notifications/{id}/read` | Semua role | Menandai notifikasi sendiri sebagai dibaca |
+| POST | `/api/notifications/read-all` | Semua role | Menandai semua notifikasi sendiri sebagai dibaca |
+| GET | `/api/audit-logs` | ADMIN | Pencarian, filter, sort, dan pagination audit log (append-only) |
+| GET | `/api/reports/tickets` | SUPERVISOR, ADMIN | Ticket Report (CSV streaming) |
+| GET | `/api/reports/approvals` | SUPERVISOR, ADMIN | Approval Report (CSV streaming) |
+
+`GET /api/tickets/export` kini memakai Apache Commons CSV, DTO projection, `StreamingResponseBody`, batching dengan urutan konsisten, UTF-8, `Content-Disposition`, `Cache-Control: no-store`, serta pencegahan CSV formula injection. Akses dibatasi pada ADMIN (seluruh data) dan SUPERVISOR (support team yang diawasinya). Setiap export yang diizinkan mencatat `REPORT_EXPORT_REQUESTED` pada audit log.
+
+### Integrasi Email Eksternal
+
+Konfigurasi melalui environment variable (lihat `.env.example`):
+
+```properties
+EXTERNAL_EMAIL_BASE_URL=
+EXTERNAL_EMAIL_API_KEY=
+EXTERNAL_EMAIL_CONNECT_TIMEOUT_MS=2000
+EXTERNAL_EMAIL_READ_TIMEOUT_MS=3000
+EXTERNAL_EMAIL_MAX_ATTEMPTS=3
+EXTERNAL_EMAIL_RETRY_DELAY_MS=250
+```
+
+Kosongkan `EXTERNAL_EMAIL_BASE_URL` untuk menonaktifkan pengiriman email tanpa mengganggu proses bisnis. `ExternalEmailClient` memakai `RestClient` dengan connection/read timeout dan retry terbatas untuk kegagalan sementara (`ResourceAccessException`, HTTP 429/502/503/504). Event `@TransactionalEventListener(phase = AFTER_COMMIT)` dan `@Async("notificationTaskExecutor")` memastikan notifikasi dan email hanya berjalan setelah commit; kegagalan provider tidak membatalkan perubahan ticket/approval dan tidak mencatat API key ke log atau audit log.
+
+### Strategi Penyimpanan Token JWT (Frontend)
+
+Ketika frontend React diintegrasikan, gunakan **in-memory access token** pada modul authentication state (bukan `localStorage`/`sessionStorage`), kirim melalui header `Authorization: Bearer <token>`, dan hapus state saat logout atau saat menerima HTTP 401/token expired. Untuk sesi yang bertahan setelah reload, gunakan **refresh token yang disimpan pada HttpOnly, Secure, SameSite cookie** yang dikelola server (bukan dapat dibaca JavaScript); jika backend belum menyediakan refresh endpoint, pengguna melakukan login ulang setelah reload. Simpan base URL API pada variabel environment frontend (mis. `VITE_API_BASE_URL`) dan jangan pernah menyimpan API key eksternal di frontend.
 
 ---
 
