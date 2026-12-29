@@ -22,6 +22,7 @@ public final class ApprovalSpecification {
         return Specification.allOf(
                 hasStatus(filter.status()),
                 hasSupportTeam(filter.supportTeamId()),
+                hasCategory(filter.categoryId()),
                 hasPriority(filter.priority()),
                 hasTicketStatus(filter.ticketStatus()),
                 requestedFrom(filter.requestedFrom()),
@@ -48,6 +49,11 @@ public final class ApprovalSpecification {
     private static Specification<TicketApprovalEntity> hasSupportTeam(Long teamId) {
         return (root, query, cb) -> teamId == null ? null
                 : cb.equal(root.join("ticket", JoinType.INNER).get("supportTeam").get("id"), teamId);
+    }
+
+    private static Specification<TicketApprovalEntity> hasCategory(Long categoryId) {
+        return (root, query, cb) -> categoryId == null ? null
+                : cb.equal(root.join("ticket", JoinType.INNER).get("category").get("id"), categoryId);
     }
 
     private static Specification<TicketApprovalEntity> hasPriority(Priority priority) {

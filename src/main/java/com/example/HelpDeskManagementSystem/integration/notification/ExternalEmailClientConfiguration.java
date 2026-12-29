@@ -1,13 +1,12 @@
 package com.example.HelpDeskManagementSystem.integration.notification;
 
-import java.io.IOException;
+import java.net.http.HttpClient;
 import java.time.Duration;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import java.net.http.HttpClient;
 import org.springframework.web.client.RestClient;
 
 @Configuration
@@ -28,7 +27,8 @@ public class ExternalEmailClientConfiguration {
     }
 
     @Bean
-    public ExternalEmailClient externalEmailClient(RestClient externalEmailRestClient, ExternalEmailProperties properties) {
+    public ExternalEmailClient externalEmailClient(RestClient externalEmailRestClient,
+            ExternalEmailProperties properties) {
         return new ExternalEmailClient(externalEmailRestClient, properties);
     }
 }

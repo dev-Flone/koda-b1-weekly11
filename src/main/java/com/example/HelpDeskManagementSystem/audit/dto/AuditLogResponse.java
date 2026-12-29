@@ -6,6 +6,7 @@ public record AuditLogResponse(
         Long id,
         Long actorId,
         String actorUsername,
+        String actorName,
         String action,
         String entityType,
         String entityId,

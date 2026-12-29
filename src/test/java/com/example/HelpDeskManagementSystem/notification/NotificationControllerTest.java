@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,11 +54,12 @@ class NotificationControllerTest {
     void markAsReadShouldBeScopedToAuthenticatedUser() throws Exception {
         when(notificationService.markAsRead(101L, 6L))
                 .thenReturn(new com.example.HelpDeskManagementSystem.notification.dto.NotificationResponse(
-                        6L, 502L, com.example.HelpDeskManagementSystem.notification.entity.NotificationType.TICKET_RESOLVED,
+                        6L, 502L, "TKT-0502", com.example.HelpDeskManagementSystem.notification.entity.NotificationType.TICKET_RESOLVED,
                         "Ticket Resolved", "TKT-0502 selesai", true, java.time.Instant.now(), java.time.Instant.now()));
 
         mockMvc.perform(patch("/api/notifications/6/read"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticketNumber").value("TKT-0502"));
         verify(notificationService).markAsRead(101L, 6L);
     }
 

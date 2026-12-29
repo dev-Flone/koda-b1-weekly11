@@ -1,6 +1,5 @@
 package com.example.HelpDeskManagementSystem.notification.repository;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;

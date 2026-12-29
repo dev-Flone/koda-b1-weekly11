@@ -1,5 +1,7 @@
 package com.example.HelpDeskManagementSystem.audit.controller;
 
+import java.time.Instant;
+
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,12 +31,14 @@ public class AuditLogController {
             @RequestParam(required = false) String entityId,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String correlationId,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String direction,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        String query = (search == null || search.isBlank()) ? action : search;
         return ResponseEntity.ok(auditLogService.search(
-                actorId, query, entityType, entityId, correlationId, sortBy, direction, page, size));
+                actorId, action, entityType, entityId, correlationId, search, from, to,
+                sortBy, direction, page, size));
     }
 }

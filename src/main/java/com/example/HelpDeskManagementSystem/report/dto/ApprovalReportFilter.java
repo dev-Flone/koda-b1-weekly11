@@ -9,6 +9,7 @@ import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
 public record ApprovalReportFilter(
         ApprovalStatus status,
         Long supportTeamId,
+        Long categoryId,
         Priority priority,
         TicketStatus ticketStatus,
         Instant requestedFrom,

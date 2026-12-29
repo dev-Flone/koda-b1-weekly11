@@ -35,6 +35,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.example.HelpDeskManagementSystem.approval.repository.TicketApprovalRepository;
+import com.example.HelpDeskManagementSystem.approval.entity.ApprovalStatus;
+import com.example.HelpDeskManagementSystem.approval.entity.TicketApprovalEntity;
+import com.example.HelpDeskManagementSystem.approval.event.ApprovalRequestedEvent;
 import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
@@ -162,6 +165,38 @@ class TicketServiceTest {
     }
 
     @Test
+    void createShouldReturnPendingApprovalStatusWhenCategoryRequiresApproval() {
+        category.setRequiresApproval(true);
+        CreateTicketRequest request = new CreateTicketRequest(
+                "Internet down", "No connection", 1L, TicketType.INCIDENT, Priority.HIGH);
+        TicketApprovalEntity approval = new TicketApprovalEntity();
+        approval.setId(22L);
+        approval.setTicket(ticket);
+        approval.setRequestedBy(requester);
+        approval.setStatus(ApprovalStatus.PENDING);
+
+        TicketResponse approvalResponse = new TicketResponse(
+                response.id(), response.ticketNumber(), response.title(), response.description(),
+                response.requesterName(), response.categoryName(), response.supportTeamName(), response.assigneeName(),
+                response.priority(), response.ticketType(), response.status(), response.version(),
+                response.createdAt(), response.updatedAt(), true, ApprovalStatus.PENDING);
+
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
+        when(mapper.toEntity(request, requester, category)).thenReturn(ticket);
+        when(ticketRepository.existsByTicketNumber(anyString())).thenReturn(false);
+        when(ticketRepository.saveAndFlush(ticket)).thenReturn(ticket);
+        when(approvalRepository.saveAndFlush(any(TicketApprovalEntity.class))).thenReturn(approval);
+        when(approvalRepository.findByTicketIdIn(List.of(ticket.getId()))).thenReturn(List.of(approval));
+        when(mapper.toResponse(ticket, ApprovalStatus.PENDING)).thenReturn(approvalResponse);
+
+        TicketResponse created = ticketService.createTicket(request);
+
+        assertEquals(true, created.requiresApproval());
+        assertEquals(ApprovalStatus.PENDING, created.approvalStatus());
+        verify(eventPublisher).publishEvent(any(ApprovalRequestedEvent.class));
+    }
+
+    @Test
     void createUsesAuthenticatedRequesterInsteadOfClientIdentity() {
         CreateTicketRequest request = new CreateTicketRequest(
                 "Internet down", "No connection", 1L, TicketType.INCIDENT, Priority.HIGH);
@@ -282,12 +317,15 @@ class TicketServiceTest {
     void summarizeTicketsShouldReturnAllStatusesWithinRequesterScope() {
         when(ticketRepository.summarizeByRequesterId(requester.getId()))
                 .thenReturn(List.of(new TicketStatusCount(TicketStatus.OPEN, 2L)));
+        when(approvalRepository.countByTicket_Requester_IdAndStatus(requester.getId(),
+                com.example.HelpDeskManagementSystem.approval.entity.ApprovalStatus.PENDING)).thenReturn(1L);
 
         TicketStatusSummary summary = ticketService.summarizeTickets();
 
         assertEquals(2L, summary.total());
         assertEquals(2L, summary.counts().get(TicketStatus.OPEN));
         assertEquals(0L, summary.counts().get(TicketStatus.CLOSED));
+        assertEquals(1L, summary.awaitingApproval());
         verify(ticketRepository).summarizeByRequesterId(requester.getId());
         verify(ticketRepository, never()).summarizeByStatus();
     }

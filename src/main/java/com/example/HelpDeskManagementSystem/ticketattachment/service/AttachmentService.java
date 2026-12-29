@@ -5,6 +5,8 @@ import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentDownl
 import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentResponse;
 import com.example.HelpDeskManagementSystem.ticketattachment.repository.AttachmentRepository;
 import com.example.HelpDeskManagementSystem.ticketattachment.validation.AttachmentValidator;
+import com.example.HelpDeskManagementSystem.ticketcomment.entity.TicketCommentEntity;
+import com.example.HelpDeskManagementSystem.ticketcomment.repository.TicketCommentRepository;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -33,16 +35,39 @@ import lombok.RequiredArgsConstructor;
 public class AttachmentService {
 
     private final AttachmentRepository attachmentRepository;
+    private final TicketCommentRepository commentRepository;
     private final TicketService ticketService;
     private final AttachmentValidator validator;
     private final Path attachmentStoragePath;
 
     @Transactional
     public AttachmentResponse upload(Long ticketId, MultipartFile file) throws IOException {
-
         TicketEntity ticket = ticketService.findTicket(ticketId);
         UserEntity uploader = ticketService.getCurrentActor();
         ticketService.requireTicketAccess(uploader, ticket);
+        return store(ticket, null, uploader, file);
+    }
+
+    @Transactional
+    public AttachmentResponse uploadForComment(Long ticketId, Long commentId, MultipartFile file) throws IOException {
+        TicketEntity ticket = ticketService.findTicket(ticketId);
+        UserEntity uploader = ticketService.getCurrentActor();
+        ticketService.requireTicketAccess(uploader, ticket);
+
+        TicketCommentEntity comment = commentRepository.findById(commentId)
+                .filter(candidate -> candidate.getTicket().getId().equals(ticketId))
+                .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
+
+        if (comment.isInternal() && hasRole(uploader, "REQUESTER")
+                && !hasRole(uploader, "AGENT", "SUPERVISOR", "ADMIN")) {
+            throw new AccessDeniedException("Requester cannot attach files to an internal note");
+        }
+
+        return store(ticket, comment, uploader, file);
+    }
+
+    private AttachmentResponse store(TicketEntity ticket, TicketCommentEntity comment,
+            UserEntity uploader, MultipartFile file) throws IOException {
 
         validator.validate(file);
 
@@ -63,6 +88,7 @@ public class AttachmentService {
             TicketAttachmentEntity attachment = new TicketAttachmentEntity();
 
             attachment.setTicket(ticket);
+            attachment.setComment(comment);
             attachment.setUploadedBy(uploader);
             attachment.setOriginalFilename(originalFilename);
             attachment.setStoredFilename(storeFilename);
@@ -95,6 +121,9 @@ public class AttachmentService {
 
         return attachmentRepository.findByTicket_Id(ticketId)
                 .stream()
+                .filter(attachment -> attachment.getComment() == null
+                        || !attachment.getComment().isInternal()
+                        || hasRole(ticketService.getCurrentActor(), "AGENT", "SUPERVISOR", "ADMIN"))
                 .map(this::toResponse)
                 .toList();
     }

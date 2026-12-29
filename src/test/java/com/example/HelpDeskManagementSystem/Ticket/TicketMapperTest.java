@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+import com.example.HelpDeskManagementSystem.approval.entity.ApprovalStatus;
 import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
 import com.example.HelpDeskManagementSystem.supportteam.entity.SupportTeamEntity;
 import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
@@ -57,5 +58,18 @@ class TicketMapperTest {
         assertEquals(team, ticket.getSupportTeam());
         assertEquals(Priority.CRITICAL, ticket.getPriority());
         assertEquals(TicketStatus.OPEN, ticket.getStatus());
+    }
+
+    @Test
+    void toResponseShouldIncludeApprovalRequirementAndCurrentStatus() {
+        TicketEntity ticket = new TicketEntity();
+        CategoryEntity category = new CategoryEntity();
+        category.setRequiresApproval(true);
+        ticket.setCategory(category);
+
+        var response = mapper.toResponse(ticket, ApprovalStatus.PENDING);
+
+        assertEquals(true, response.requiresApproval());
+        assertEquals(ApprovalStatus.PENDING, response.approvalStatus());
     }
 }

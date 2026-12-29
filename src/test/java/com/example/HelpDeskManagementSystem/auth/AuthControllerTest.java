@@ -67,6 +67,7 @@ class AuthControllerTest {
                 RegisterRequest request = new RegisterRequest(
                                 "johndoe",
                                 "John Doe",
+                                null,
                                 "john@example.com",
                                 "08123456789",
                                 "password123");

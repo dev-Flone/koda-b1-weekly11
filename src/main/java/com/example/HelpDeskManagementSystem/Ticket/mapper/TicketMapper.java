@@ -6,6 +6,7 @@ import com.example.HelpDeskManagementSystem.ticket.dto.TicketResponse;
 import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
+import com.example.HelpDeskManagementSystem.approval.entity.ApprovalStatus;
 
 import org.springframework.stereotype.Component;
 
@@ -34,6 +35,10 @@ public class TicketMapper {
     }
 
     public TicketResponse toResponse(TicketEntity ticket) {
+        return toResponse(ticket, null);
+    }
+
+    public TicketResponse toResponse(TicketEntity ticket, ApprovalStatus approvalStatus) {
         return new TicketResponse(
                 ticket.getId(),
                 ticket.getTicketNumber(),
@@ -48,7 +53,9 @@ public class TicketMapper {
                 ticket.getStatus(),
                 ticket.getVersion(),
                 ticket.getCreatedAt(),
-                ticket.getUpdatedAt());
+                ticket.getUpdatedAt(),
+                ticket.getCategory() != null && ticket.getCategory().isRequiresApproval(),
+                approvalStatus);
     }
 
     public void updateEntity(TicketEntity ticket, UpdateTicketRequest request, CategoryEntity category) {

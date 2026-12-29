@@ -7,7 +7,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,7 +57,8 @@ public class NotificationService {
     }
 
     @Transactional
-    public void createForSupervisors(Long supportTeamId, Long ticketId, NotificationType type, String title, String message) {
+    public void createForSupervisors(Long supportTeamId, Long ticketId, NotificationType type, String title,
+            String message) {
         if (supportTeamId == null) {
             return;
         }
@@ -105,6 +105,7 @@ public class NotificationService {
         return new NotificationResponse(
                 entity.getId(),
                 entity.getTicket() != null ? entity.getTicket().getId() : null,
+                entity.getTicket() != null ? entity.getTicket().getTicketNumber() : null,
                 entity.getType(),
                 entity.getTitle(),
                 entity.getMessage(),

@@ -19,7 +19,14 @@ public interface TicketApprovalRepository extends JpaRepository<TicketApprovalEn
     @EntityGraph(attributePaths = {"ticket", "ticket.supportTeam", "ticket.category", "requestedBy", "decidedBy"})
     Optional<TicketApprovalEntity> findByTicketId(Long ticketId);
 
+    @EntityGraph(attributePaths = {"ticket"})
+    List<TicketApprovalEntity> findByTicketIdIn(List<Long> ticketIds);
+
     boolean existsByTicketId(Long ticketId);
+
+    long countByTicket_Requester_IdAndStatus(Long requesterId, ApprovalStatus status);
+
+    long countByTicket_SupportTeam_IdInAndStatus(List<Long> supportTeamIds, ApprovalStatus status);
 
     @EntityGraph(attributePaths = {"ticket", "ticket.supportTeam", "ticket.category", "requestedBy", "decidedBy"})
     Page<TicketApprovalEntity> findByTicketSupportTeamIdIn(List<Long> supportTeamIds, Pageable pageable);

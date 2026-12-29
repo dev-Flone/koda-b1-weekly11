@@ -41,6 +41,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/tickets")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('REQUESTER', 'AGENT', 'SUPERVISOR')")
 public class TicketController {
 
     private final TicketService service;
@@ -89,7 +90,7 @@ public class TicketController {
 
     // Delete
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('REQUESTER', 'ADMIN')")
+    @PreAuthorize("hasRole('REQUESTER')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
 
         service.deleteTicket(id);
@@ -135,7 +136,7 @@ public class TicketController {
 
     // Export CSV (streaming, role/scope restricted)
     @GetMapping("/export")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERVISOR')")
+    @PreAuthorize("hasRole('SUPERVISOR')")
     public ResponseEntity<StreamingResponseBody> exportTickets(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long categoryId,

@@ -27,7 +27,7 @@ public final class ReportCsvWriter {
     public static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
             .setQuoteMode(QuoteMode.MINIMAL)
             .setRecordSeparator("\r\n")
-            .build();
+            .get();
 
     private ReportCsvWriter() {
     }

@@ -123,7 +123,7 @@ class ReportServiceTest {
                         ApprovalStatus.REJECTED, "Dimas", Instant.now(), Instant.now(), "+CMD|calc")));
 
         ApprovalReportFilter filter = new ApprovalReportFilter(
-                ApprovalStatus.REJECTED, 3L, Priority.HIGH, TicketStatus.OPEN, null, null, "VPN");
+                ApprovalStatus.REJECTED, 3L, 8L, Priority.HIGH, TicketStatus.OPEN, null, null, "VPN");
         String csv = streamToString(reportService.streamApprovalReport(filter));
 
         List<CSVRecord> records = parse(csv);
@@ -131,6 +131,25 @@ class ReportServiceTest {
         assertEquals("REJECTED", records.get(1).get(6));
         assertEquals("'+CMD|calc", records.get(1).get(10));
         verify(auditLogService).record(104L, "REPORT_EXPORT_REQUESTED", "REPORT", "APPROVAL");
+    }
+
+    @Test
+    void approvalPreviewShouldUseTheSharedReportFiltersAndRequestedPage() {
+        when(currentUserService.getCurrentActor()).thenReturn(admin);
+        when(approvalReportRepository.findRows(any(), eq(20), eq(10)))
+                .thenReturn(List.of(new ApprovalReportRow(
+                        1L, "KD-0502", "VPN access", "OPEN", "Rani", "IT Support",
+                        ApprovalStatus.PENDING, null, Instant.now(), null, null)));
+        ApprovalReportFilter filter = new ApprovalReportFilter(
+                ApprovalStatus.PENDING, 3L, 8L, Priority.HIGH, TicketStatus.OPEN,
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-31T16:59:59Z"), "VPN");
+
+        List<ApprovalReportRow> result = reportService.previewApprovalReport(filter, 2, 10);
+
+        assertEquals(1, result.size());
+        assertEquals("KD-0502", result.getFirst().ticketNumber());
+        verify(approvalReportRepository).findRows(any(), eq(20), eq(10));
+        verify(auditLogService, never()).record(any(), any(), any(), any());
     }
 
     @Test

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ import com.example.HelpDeskManagementSystem.ticketattachment.validation.Attachme
 import com.example.HelpDeskManagementSystem.ticketattachment.entity.TicketAttachmentEntity;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
 import com.example.HelpDeskManagementSystem.ticketcomment.entity.TicketCommentEntity;
+import com.example.HelpDeskManagementSystem.ticketcomment.repository.TicketCommentRepository;
 import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
 import com.example.HelpDeskManagementSystem.role.entity.RoleEntity;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
@@ -49,6 +51,9 @@ class AttachmentServiceTest {
 
     @Mock
     AttachmentRepository attachmentRepository;
+
+    @Mock
+    TicketCommentRepository commentRepository;
 
     @Mock
     TicketService ticketService;
@@ -68,6 +73,7 @@ class AttachmentServiceTest {
 
         service = new AttachmentService(
                 attachmentRepository,
+                commentRepository,
                 ticketService,
                 validator,
                 storagePath);
@@ -215,6 +221,77 @@ class AttachmentServiceTest {
         try (var files = Files.list(storagePath)) {
             assertEquals(0, files.count());
         }
+    }
+
+    @Test
+    void requesterShouldNotSeeInternalNoteAttachmentsInTicketAttachmentList() {
+        RoleEntity requesterRole = new RoleEntity();
+        requesterRole.setCode("REQUESTER");
+        uploader.setRoles(Set.of(requesterRole));
+
+        TicketCommentEntity internalComment = new TicketCommentEntity();
+        internalComment.setInternal(true);
+        TicketAttachmentEntity internalAttachment = createAttachment(
+                31L, "internal.pdf", "internal.pdf", "application/pdf", 10);
+        internalAttachment.setComment(internalComment);
+        TicketAttachmentEntity publicAttachment = createAttachment(
+                32L, "public.pdf", "public.pdf", "application/pdf", 10);
+
+        when(ticketService.findTicket(7L)).thenReturn(ticket);
+        when(attachmentRepository.findByTicket_Id(7L))
+                .thenReturn(List.of(internalAttachment, publicAttachment));
+
+        List<AttachmentResponse> result = service.findByTicketId(7L);
+
+        assertEquals(1, result.size());
+        assertEquals(32L, result.getFirst().id());
+    }
+
+    @Test
+    void uploadForCommentShouldSaveTheCommentRelationship() throws Exception {
+        RoleEntity agentRole = new RoleEntity();
+        agentRole.setCode("AGENT");
+        uploader.setRoles(Set.of(agentRole));
+        TicketCommentEntity comment = new TicketCommentEntity();
+        comment.setId(90L);
+        comment.setTicket(ticket);
+        when(ticketService.findTicket(7L)).thenReturn(ticket);
+        when(commentRepository.findById(90L)).thenReturn(Optional.of(comment));
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "note.pdf", "application/pdf", "%PDF-1.4\ncontent".getBytes());
+        when(validator.detectMimeType(file)).thenReturn("application/pdf");
+        when(attachmentRepository.saveAndFlush(any(TicketAttachmentEntity.class)))
+                .thenAnswer(invocation -> {
+                    TicketAttachmentEntity saved = invocation.getArgument(0);
+                    saved.setId(33L);
+                    return saved;
+                });
+
+        AttachmentResponse result = service.uploadForComment(7L, 90L, file);
+
+        assertEquals(33L, result.id());
+        verify(attachmentRepository).saveAndFlush(argThat(attachment -> attachment.getComment() == comment));
+    }
+
+    @Test
+    void requesterCannotAttachFileToInternalNote() throws Exception {
+        RoleEntity requesterRole = new RoleEntity();
+        requesterRole.setCode("REQUESTER");
+        uploader.setRoles(Set.of(requesterRole));
+        TicketCommentEntity comment = new TicketCommentEntity();
+        comment.setId(90L);
+        comment.setTicket(ticket);
+        comment.setInternal(true);
+        when(ticketService.findTicket(7L)).thenReturn(ticket);
+        when(commentRepository.findById(90L)).thenReturn(Optional.of(comment));
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "note.pdf", "application/pdf", "%PDF-1.4\ncontent".getBytes());
+
+        assertThrows(AccessDeniedException.class,
+                () -> service.uploadForComment(7L, 90L, file));
+
+        verify(validator, never()).validate(any());
+        verify(attachmentRepository, never()).saveAndFlush(any());
     }
 
     @Test

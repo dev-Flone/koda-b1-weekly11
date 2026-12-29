@@ -1,16 +1,15 @@
-# React + Vite
+# KodaDesk frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React and Vite client for the Spring Boot API.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Copy `.env.example` to `.env` and set `VITE_API_BASE_URL` to the backend API base URL.
+2. Start the backend with the `dev` profile if requester registration is needed.
+3. Run `npm install` and `npm run dev` from this directory.
 
-## React Compiler
+`VITE_ENABLE_REGISTRATION` is on in the development example so the registration screen matches the Weekly 11 reference. Keep it off in production; the backend also accepts `/api/auth/register` only with its development profile.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Authentication
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The access token is held only in the in-memory auth module and sent as `Authorization: Bearer <token>`. Logout and any `401` response clear the token and signed-in user. Reloading the page requires signing in again because this backend does not provide a refresh-token endpoint. Do not store access tokens or external email provider keys in browser storage or frontend environment variables.

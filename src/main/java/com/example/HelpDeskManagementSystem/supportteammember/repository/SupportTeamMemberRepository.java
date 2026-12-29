@@ -18,6 +18,9 @@ public interface SupportTeamMemberRepository extends JpaRepository<SupportTeamMe
 
     List<SupportTeamMemberEntity> findByUserIdAndActiveTrue(Long userId);
 
+    @EntityGraph(attributePaths = "supportTeam")
+    Optional<SupportTeamMemberEntity> findFirstByUser_IdAndActiveTrueOrderByJoinedAtDesc(Long userId);
+
     @EntityGraph(attributePaths = { "supportTeam", "user" })
     List<SupportTeamMemberEntity> findBySupportTeamIdAndActiveTrue(Long supportTeamId);
 

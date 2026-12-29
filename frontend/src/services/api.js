@@ -1,6 +1,13 @@
 import axios from "axios";
 
 export let accessToken = null;
+if (typeof window !== "undefined") {
+  try {
+    window.sessionStorage.removeItem("kodadesk.access-token");
+  } catch {
+    // Browser storage may be unavailable; authentication remains in memory.
+  }
+}
 export function setAccessToken(token) {
   accessToken = token;
 }

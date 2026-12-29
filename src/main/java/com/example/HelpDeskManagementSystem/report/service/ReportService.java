@@ -1,6 +1,5 @@
 package com.example.HelpDeskManagementSystem.report.service;
 
-import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -21,6 +20,7 @@ import com.example.HelpDeskManagementSystem.report.repository.ApprovalReportRepo
 import com.example.HelpDeskManagementSystem.report.repository.TicketReportRepository;
 import com.example.HelpDeskManagementSystem.supportteammember.repository.SupportTeamMemberRepository;
 import com.example.HelpDeskManagementSystem.ticket.dto.TicketSearchRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
 import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
 import com.example.HelpDeskManagementSystem.ticket.service.TicketService;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
@@ -69,6 +69,26 @@ public class ReportService {
                 }
             }
         };
+    }
+
+    public TicketPageResponse previewTicketReport(TicketSearchRequest request) {
+        UserEntity actor = currentUserService.getCurrentActor();
+        requireReportAccess(actor);
+        return ticketService.searchTickets(request);
+    }
+
+    public List<ApprovalReportRow> previewApprovalReport(ApprovalReportFilter filter, int page, int size) {
+        UserEntity actor = currentUserService.getCurrentActor();
+        requireReportAccess(actor);
+        validateApprovalFilter(filter);
+
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        int safePage = Math.max(page, 0);
+        int offset = (int) Math.min((long) safePage * safeSize, Integer.MAX_VALUE);
+        Specification<TicketApprovalEntity> specification = approvalAccessSpecification(actor)
+                .and(ApprovalSpecification.filter(filter));
+        List<ApprovalReportRow> rows = approvalReportRepository.findRows(specification, offset, safeSize);
+        return rows.size() > safeSize ? List.copyOf(rows.subList(0, safeSize)) : rows;
     }
 
     public StreamingResponseBody streamApprovalReport(ApprovalReportFilter filter) {

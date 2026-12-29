@@ -1,21 +1,5 @@
 package com.example.HelpDeskManagementSystem.ticket.service;
 
-
-import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
-import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
-import com.example.HelpDeskManagementSystem.ticket.dto.TicketResponse;
-import com.example.HelpDeskManagementSystem.ticket.dto.TicketSearchRequest;
-import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount;
-import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusSummary;
-import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
-import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
-import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
-import com.example.HelpDeskManagementSystem.ticket.mapper.TicketMapper;
-import com.example.HelpDeskManagementSystem.ticket.query.TicketSpecification;
-import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
-import com.example.HelpDeskManagementSystem.tickethistory.dto.TicketHistoryResponse;
-import com.example.HelpDeskManagementSystem.tickethistory.service.TicketHistoryService;
-
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -32,8 +16,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,14 +27,28 @@ import com.example.HelpDeskManagementSystem.audit.service.AuditLogService;
 import com.example.HelpDeskManagementSystem.category.entity.CategoryEntity;
 import com.example.HelpDeskManagementSystem.category.repository.CategoryRepository;
 import com.example.HelpDeskManagementSystem.exceptions.BusinessRuleException;
+import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import com.example.HelpDeskManagementSystem.notification.entity.NotificationType;
 import com.example.HelpDeskManagementSystem.notification.event.TicketNotificationEvent;
-import com.example.HelpDeskManagementSystem.exceptions.ResourceNotFoundException;
 import com.example.HelpDeskManagementSystem.supportteammember.entity.SupportTeamMemberEntity;
 import com.example.HelpDeskManagementSystem.supportteammember.repository.SupportTeamMemberRepository;
 import com.example.HelpDeskManagementSystem.ticket.dto.AssignTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.CreateTicketRequest;
 import com.example.HelpDeskManagementSystem.ticket.dto.ResolveTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketPageResponse;
 import com.example.HelpDeskManagementSystem.ticket.dto.TicketReasonRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketResponse;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketSearchRequest;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount;
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusSummary;
+import com.example.HelpDeskManagementSystem.ticket.dto.UpdateTicketRequest;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
+import com.example.HelpDeskManagementSystem.ticket.mapper.TicketMapper;
+import com.example.HelpDeskManagementSystem.ticket.query.TicketSpecification;
+import com.example.HelpDeskManagementSystem.ticket.repository.TicketRepository;
+import com.example.HelpDeskManagementSystem.tickethistory.dto.TicketHistoryResponse;
+import com.example.HelpDeskManagementSystem.tickethistory.service.TicketHistoryService;
 import com.example.HelpDeskManagementSystem.user.entity.UserEntity;
 import com.example.HelpDeskManagementSystem.user.repository.UserRepository;
 import com.example.HelpDeskManagementSystem.user.security.CurrentUserService;
@@ -138,7 +134,7 @@ public class TicketService {
 
         publishTicketEvent(NotificationType.TICKET_CREATED, savedTicket, requester);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     public TicketResponse findById(Long id) {
@@ -146,7 +142,7 @@ public class TicketService {
         UserEntity actor = getCurrentActor();
         TicketEntity ticket = findTicket(id);
         requireTicketAccess(actor, ticket);
-        return mapper.toResponse(ticket);
+        return toResponse(ticket);
     }
 
     public TicketResponse findByReportNumber(String ticketNumber) {
@@ -155,14 +151,11 @@ public class TicketService {
         TicketEntity ticket = ticketRepository.findByTicketNumber(ticketNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with number: " + ticketNumber));
         requireTicketAccess(actor, ticket);
-        return mapper.toResponse(ticket);
+        return toResponse(ticket);
     }
 
     public List<TicketResponse> findAll() {
-        return ticketRepository.findAll(buildAccessSpecification())
-                .stream()
-                .map(mapper::toResponse)
-                .toList();
+        return toResponses(ticketRepository.findAll(buildAccessSpecification()));
     }
 
     @Transactional
@@ -190,7 +183,7 @@ public class TicketService {
 
         mapper.updateEntity(ticket, request, category);
 
-        return mapper.toResponse(ticketRepository.saveAndFlush(ticket));
+        return toResponse(ticketRepository.saveAndFlush(ticket));
     }
 
     @Transactional
@@ -202,7 +195,8 @@ public class TicketService {
         if (!ticket.getComments().isEmpty()
                 || !ticket.getAttachments().isEmpty()
                 || !ticket.getHistories().isEmpty()) {
-            throw new BusinessRuleException("Ticket cannot be deleted because it has comments, attachments, or history");
+            throw new BusinessRuleException(
+                    "Ticket cannot be deleted because it has comments, attachments, or history");
         }
 
         ticketRepository.delete(ticket);
@@ -219,10 +213,7 @@ public class TicketService {
 
         Page<TicketEntity> ticketPage = ticketRepository.findAll(specification, pageable);
 
-        List<TicketResponse> items = ticketPage.getContent()
-                .stream()
-                .map(mapper::toResponse)
-                .toList();
+        List<TicketResponse> items = toResponses(ticketPage.getContent());
 
         return new TicketPageResponse(
                 items,
@@ -234,9 +225,36 @@ public class TicketService {
                 ticketPage.hasPrevious());
     }
 
+    private TicketResponse toResponse(TicketEntity ticket) {
+        return toResponses(List.of(ticket)).get(0);
+    }
+
+    private List<TicketResponse> toResponses(List<TicketEntity> tickets) {
+        if (tickets.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ticketIds = tickets.stream().map(TicketEntity::getId).toList();
+        Map<Long, ApprovalStatus> approvalStatuses = new HashMap<>();
+        approvalRepository.findByTicketIdIn(ticketIds).forEach(approval ->
+                approvalStatuses.put(approval.getTicket().getId(), approval.getStatus()));
+
+        return tickets.stream()
+                .map(ticket -> {
+                    ApprovalStatus approvalStatus = approvalStatuses.get(ticket.getId());
+                    return approvalStatus == null
+                            ? mapper.toResponse(ticket)
+                            : mapper.toResponse(ticket, approvalStatus);
+                })
+                .toList();
+    }
+
     public TicketStatusSummary summarizeTickets() {
         UserEntity actor = getCurrentActor();
         List<TicketStatusCount> groupedCounts;
+        long awaitingApproval = 0;
+        long pendingApprovals = 0;
+        long unassigned = 0;
 
         if (hasRole(actor, "ADMIN")) {
             groupedCounts = ticketRepository.summarizeByStatus();
@@ -249,10 +267,17 @@ public class TicketService {
             groupedCounts = teamIds.isEmpty()
                     ? List.of()
                     : ticketRepository.summarizeBySupportTeamIds(teamIds);
+            if (!teamIds.isEmpty()) {
+                pendingApprovals = approvalRepository.countByTicket_SupportTeam_IdInAndStatus(
+                        teamIds, ApprovalStatus.PENDING);
+                unassigned = ticketRepository.countUnassignedBySupportTeamIdsAndStatus(teamIds, TicketStatus.OPEN);
+            }
         } else if (hasRole(actor, "AGENT")) {
             groupedCounts = ticketRepository.summarizeByAssigneeId(actor.getId());
         } else if (hasRole(actor, "REQUESTER")) {
             groupedCounts = ticketRepository.summarizeByRequesterId(actor.getId());
+            awaitingApproval = approvalRepository.countByTicket_Requester_IdAndStatus(
+                    actor.getId(), ApprovalStatus.PENDING);
         } else {
             throw new AccessDeniedException("You are not allowed to access ticket summaries");
         }
@@ -261,7 +286,7 @@ public class TicketService {
         Arrays.stream(TicketStatus.values()).forEach(status -> counts.put(status, 0L));
         groupedCounts.forEach(count -> counts.put(count.status(), count.count()));
         long total = counts.values().stream().mapToLong(Long::longValue).sum();
-        return new TicketStatusSummary(total, counts);
+        return new TicketStatusSummary(total, counts, awaitingApproval, pendingApprovals, unassigned);
     }
 
     @Transactional
@@ -325,7 +350,7 @@ public class TicketService {
                 reassignment ? NotificationType.TICKET_REASSIGNED : NotificationType.TICKET_ASSIGNED,
                 savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Start Working
@@ -358,10 +383,11 @@ public class TicketService {
                 "Agent started working on the ticket");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Hold
@@ -393,10 +419,11 @@ public class TicketService {
                 "Ticket placed on hold");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Continue
@@ -426,10 +453,11 @@ public class TicketService {
                 "Agent resumed working on the ticket");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Resolve
@@ -464,10 +492,11 @@ public class TicketService {
                 "Ticket resolved by assigned agent");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_RESOLVED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Reopen
@@ -497,10 +526,11 @@ public class TicketService {
                 "Requester reopened the ticket");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_REOPENED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Confirm Resolution
@@ -529,10 +559,11 @@ public class TicketService {
                 "Requester confirmed ticket resolution");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     // Cancel
@@ -582,10 +613,11 @@ public class TicketService {
                 "Ticket cancelled");
 
         TicketEntity savedTicket = ticketRepository.saveAndFlush(ticket);
-        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET", String.valueOf(savedTicket.getId()));
+        auditLogService.recordInTransaction(actor, "TICKET_STATUS_CHANGED", "TICKET",
+                String.valueOf(savedTicket.getId()));
         publishTicketEvent(NotificationType.TICKET_STATUS_CHANGED, savedTicket, actor);
 
-        return mapper.toResponse(savedTicket);
+        return toResponse(savedTicket);
     }
 
     public List<TicketHistoryResponse> getTicketHistories(Long ticketId) {

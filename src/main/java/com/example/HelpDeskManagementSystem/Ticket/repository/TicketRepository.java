@@ -1,9 +1,5 @@
 package com.example.HelpDeskManagementSystem.ticket.repository;
 
-import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount;
-import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
-import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -11,64 +7,72 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import jakarta.persistence.LockModeType;
-
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketEntity;
+import com.example.HelpDeskManagementSystem.ticket.entity.TicketStatus;
+
+import jakarta.persistence.LockModeType;
+
 public interface TicketRepository extends JpaRepository<TicketEntity, Long>, JpaSpecificationExecutor<TicketEntity> {
 
-    @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
-            + "FROM TicketEntity t GROUP BY t.status")
-    List<TicketStatusCount> summarizeByStatus();
+        @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
+                        + "FROM TicketEntity t GROUP BY t.status")
+        List<TicketStatusCount> summarizeByStatus();
 
-    @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
-            + "FROM TicketEntity t WHERE t.supportTeam.id IN :teamIds GROUP BY t.status")
-    List<TicketStatusCount> summarizeBySupportTeamIds(@Param("teamIds") List<Long> teamIds);
+        @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
+                        + "FROM TicketEntity t WHERE t.supportTeam.id IN :teamIds GROUP BY t.status")
+        List<TicketStatusCount> summarizeBySupportTeamIds(@Param("teamIds") List<Long> teamIds);
 
-    @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
-            + "FROM TicketEntity t WHERE t.assignee.id = :assigneeId GROUP BY t.status")
-    List<TicketStatusCount> summarizeByAssigneeId(@Param("assigneeId") Long assigneeId);
+        @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
+                        + "FROM TicketEntity t WHERE t.assignee.id = :assigneeId GROUP BY t.status")
+        List<TicketStatusCount> summarizeByAssigneeId(@Param("assigneeId") Long assigneeId);
 
-    @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
-            + "FROM TicketEntity t WHERE t.requester.id = :requesterId GROUP BY t.status")
-    List<TicketStatusCount> summarizeByRequesterId(@Param("requesterId") Long requesterId);
+        @Query("SELECT new com.example.HelpDeskManagementSystem.ticket.dto.TicketStatusCount(t.status, COUNT(t)) "
+                        + "FROM TicketEntity t WHERE t.requester.id = :requesterId GROUP BY t.status")
+        List<TicketStatusCount> summarizeByRequesterId(@Param("requesterId") Long requesterId);
 
-    @Override
-    @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
-    Optional<TicketEntity> findById(Long id);
+        @Query("SELECT COUNT(t) FROM TicketEntity t WHERE t.supportTeam.id IN :teamIds "
+                        + "AND t.assignee IS NULL AND t.status = :status")
+        long countUnassignedBySupportTeamIdsAndStatus(@Param("teamIds") List<Long> teamIds,
+                        @Param("status") TicketStatus status);
 
-    @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
-    Optional<TicketEntity> findByTicketNumber(String ticketNumber);
+        @Override
+        @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
+        Optional<TicketEntity> findById(Long id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from TicketEntity t where t.id = :id")
-    Optional<TicketEntity> findByIdForUpdate(@Param("id") Long id);
+        @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
+        Optional<TicketEntity> findByTicketNumber(String ticketNumber);
 
-    @Override
-    @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
-    Page<TicketEntity> findAll(Specification<TicketEntity> specification, Pageable pageable);
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select t from TicketEntity t where t.id = :id")
+        Optional<TicketEntity> findByIdForUpdate(@Param("id") Long id);
 
-    @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
-    List<TicketEntity> findAll(Specification<TicketEntity> specification, Sort sort);
+        @Override
+        @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
+        Page<TicketEntity> findAll(Specification<TicketEntity> specification, Pageable pageable);
 
-    boolean existsByTicketNumber(String ticketNumber);
+        @EntityGraph(attributePaths = { "requester", "category", "supportTeam", "assignee" })
+        List<TicketEntity> findAll(Specification<TicketEntity> specification, Sort sort);
 
-    boolean existsByCategory_Id(Long categoryId);
+        boolean existsByTicketNumber(String ticketNumber);
 
-    List<TicketEntity> findByRequester_Id(Long requesterId);
+        boolean existsByCategory_Id(Long categoryId);
 
-    List<TicketEntity> findByAssignee_Id(Long assigneeId);
+        List<TicketEntity> findByRequester_Id(Long requesterId);
 
-    List<TicketEntity> findBySupportTeam_Id(Long supportTeamId);
+        List<TicketEntity> findByAssignee_Id(Long assigneeId);
 
-    List<TicketEntity> findByCategory_Id(Long categoryId);
+        List<TicketEntity> findBySupportTeam_Id(Long supportTeamId);
 
-    List<TicketEntity> findByStatus(TicketStatus status);
+        List<TicketEntity> findByCategory_Id(Long categoryId);
+
+        List<TicketEntity> findByStatus(TicketStatus status);
 
 }

@@ -104,13 +104,14 @@ class AuthServiceTest {
         RegisterRequest request = new RegisterRequest(
                 "johndoe",
                 "John Doe",
+                null,
                 "john@example.com",
                 "08123456789",
                 "password123");
 
         when(userRepository.existsByUsername("johndoe")).thenReturn(false);
         when(userRepository.existsByEmail("john@example.com")).thenReturn(false);
-        when(userRepository.existsByEmployeeNumber("EMP-001")).thenReturn(false);
+        when(userRepository.existsByEmployeeNumber(any(String.class))).thenReturn(false);
 
         when(roleRepository.findByCode("REQUESTER")).thenReturn(Optional.of(requesterRole));
         when(passwordEncoder.encode("password123")).thenReturn("encoded-password");
@@ -136,6 +137,7 @@ class AuthServiceTest {
         RegisterRequest request = new RegisterRequest(
                 "johndoe",
                 "John Doe",
+                null,
                 "john@example.com",
                 null,
                 "password123");

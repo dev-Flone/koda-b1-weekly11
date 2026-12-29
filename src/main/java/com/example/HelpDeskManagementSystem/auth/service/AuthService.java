@@ -71,7 +71,10 @@ public class AuthService {
         UserEntity user = new UserEntity();
 
         user.setUsername(username);
-        user.setEmployeeNumber(generateEmployeeNumber());
+        String employeeNumber = normalize(request.employeeNumber());
+        if (employeeNumber != null && userRepository.existsByEmployeeNumber(employeeNumber))
+            throw new BusinessRuleException("Employee number is already registered");
+        user.setEmployeeNumber(employeeNumber == null ? generateEmployeeNumber() : employeeNumber);
         user.setFullName(request.fullName().trim());
         user.setEmail(email);
         user.setPhone(normalize(request.phone()));

@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.MDC;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import com.example.HelpDeskManagementSystem.audit.dto.AuditLogResponse;
 import com.example.HelpDeskManagementSystem.audit.entity.AuditLogEntity;
@@ -87,8 +88,11 @@ class AuditLogServiceTest {
         entity.setEntityId("2");
         entity.setCorrelationId("corr-7");
         entity.setCreatedAt(Instant.now());
-        when(auditLogRepository.search(eq(102L), eq("APPROVAL_REJECTED"), eq("TICKET_APPROVAL"),
-                eq("2"), eq("corr-7"), any(Pageable.class)))
+        UserEntity actor = new UserEntity();
+        actor.setUsername("bayu");
+        actor.setFullName("Bayu");
+        entity.setActor(actor);
+        when(auditLogRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(entity)));
 
         var page = auditLogService.search(102L, "APPROVAL_REJECTED", "TICKET_APPROVAL",
@@ -97,10 +101,10 @@ class AuditLogServiceTest {
         assertEquals(1, page.getTotalElements());
         AuditLogResponse response = page.getContent().getFirst();
         assertEquals("corr-7", response.correlationId());
+        assertEquals("Bayu", response.actorName());
         assertEquals("APPROVAL_REJECTED", response.action());
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(auditLogRepository).search(eq(102L), eq("APPROVAL_REJECTED"), eq("TICKET_APPROVAL"),
-                eq("2"), eq("corr-7"), pageableCaptor.capture());
+        verify(auditLogRepository).findAll(any(Specification.class), pageableCaptor.capture());
         assertEquals(20, pageableCaptor.getValue().getPageSize());
         assertEquals(org.springframework.data.domain.Sort.Direction.ASC,
                 pageableCaptor.getValue().getSort().getOrderFor("createdAt").getDirection());

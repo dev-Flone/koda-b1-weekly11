@@ -1,10 +1,5 @@
 package com.example.HelpDeskManagementSystem.ticketattachment.controller;
 
-
-import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentDownload;
-import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentResponse;
-import com.example.HelpDeskManagementSystem.ticketattachment.service.AttachmentService;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -13,6 +8,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,11 +18,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentDownload;
+import com.example.HelpDeskManagementSystem.ticketattachment.dto.AttachmentResponse;
+import com.example.HelpDeskManagementSystem.ticketattachment.service.AttachmentService;
+
 import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('REQUESTER', 'AGENT', 'SUPERVISOR', 'ADMIN')")
 public class AttachmentController {
 
     private final AttachmentService service;
@@ -38,6 +39,15 @@ public class AttachmentController {
 
         AttachmentResponse response = service.upload(ticketId, file);
 
+        return ResponseEntity.status(201).body(response);
+    }
+
+    @PostMapping(value = "/tickets/{ticketId}/comments/{commentId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<AttachmentResponse> uploadForComment(
+            @PathVariable Long ticketId,
+            @PathVariable Long commentId,
+            @RequestParam MultipartFile file) throws IOException {
+        AttachmentResponse response = service.uploadForComment(ticketId, commentId, file);
         return ResponseEntity.status(201).body(response);
     }
 
