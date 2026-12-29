@@ -3,14 +3,20 @@ import { Filter, Search, X } from "lucide-react";
 import api from "../services/api";
 
 const actions = [
+  ["LOGIN_SUCCESS", "Login succeeded"],
+  ["LOGIN_FAILED", "Login failed"],
   ["TICKET_CREATED", "Ticket created"],
   ["TICKET_STATUS_CHANGED", "Ticket status changed"],
   ["TICKET_ASSIGNED", "Ticket assigned"],
+  ["TICKET_REASSIGNED", "Ticket reassigned"],
   ["APPROVAL_APPROVED", "Approval approved"],
   ["APPROVAL_REJECTED", "Approval rejected"],
   ["USER_ACTIVATED", "User activated"],
   ["USER_DEACTIVATED", "User deactivated"],
+  ["USER_ROLE_CHANGED", "User role changed"],
   ["SUPPORT_TEAM_CHANGED", "Support team changed"],
+  ["CATEGORY_CREATED", "Category created"],
+  ["CATEGORY_UPDATED", "Category updated"],
   ["CATEGORY_CHANGED", "Category changed"],
   ["REPORT_EXPORT_REQUESTED", "Report export requested"],
 ];
@@ -120,7 +126,9 @@ export default function AuditLogs() {
     } catch (err) {
       if (requestId === requestSequence.current)
         setError(
-          err.response?.data?.message || "Audit logs could not be loaded.",
+          err.response?.data?.detail ||
+            err.response?.data?.message ||
+            "Audit logs could not be loaded.",
         );
     } finally {
       if (requestId === requestSequence.current) setLoading(false);

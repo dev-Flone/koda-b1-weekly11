@@ -111,6 +111,35 @@ class AuditLogServiceTest {
     }
 
     @Test
+    void searchShouldMatchEntityTypeExactlyIgnoringCase() {
+        when(auditLogRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        auditLogService.search(null, null, "TICKET", null, null, null, null, null, null, null, 0, 20);
+
+        ArgumentCaptor<Specification<AuditLogEntity>> specCaptor = ArgumentCaptor.forClass(Specification.class);
+        verify(auditLogRepository).findAll(specCaptor.capture(), any(Pageable.class));
+
+        var root = org.mockito.Mockito.mock(jakarta.persistence.criteria.Root.class);
+        var query = org.mockito.Mockito.mock(jakarta.persistence.criteria.CriteriaQuery.class);
+        var builder = org.mockito.Mockito.mock(jakarta.persistence.criteria.CriteriaBuilder.class);
+        var actorJoin = org.mockito.Mockito.mock(jakarta.persistence.criteria.Join.class);
+        var entityTypePath = org.mockito.Mockito.mock(jakarta.persistence.criteria.Path.class);
+        var lowerEntityType = org.mockito.Mockito.mock(jakarta.persistence.criteria.Expression.class);
+        var eqPredicate = org.mockito.Mockito.mock(jakarta.persistence.criteria.Predicate.class);
+
+        when(root.join("actor", jakarta.persistence.criteria.JoinType.LEFT)).thenReturn(actorJoin);
+        when(root.get("entityType")).thenReturn(entityTypePath);
+        when(builder.lower(entityTypePath)).thenReturn(lowerEntityType);
+        when(builder.equal(lowerEntityType, "ticket")).thenReturn(eqPredicate);
+
+        specCaptor.getValue().toPredicate(root, query, builder);
+
+        verify(builder).equal(lowerEntityType, "ticket");
+        verify(builder, org.mockito.Mockito.never()).like(eq(lowerEntityType), any(String.class));
+    }
+
+    @Test
     void searchShouldRejectUnsupportedSortField() {
         assertThrows(IllegalArgumentException.class,
                 () -> auditLogService.search(null, null, null, null, null, "passwordHash", "DESC", 0, 20));

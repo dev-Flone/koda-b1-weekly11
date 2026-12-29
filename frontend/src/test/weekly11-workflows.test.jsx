@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 const { mockApi, mockUseAuth } = vi.hoisted(() => ({
-  mockApi: { get: vi.fn(), post: vi.fn() },
+  mockApi: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() },
   mockUseAuth: vi.fn(),
 }));
 
@@ -22,6 +22,8 @@ import Approvals from "../pages/Approvals";
 import Reports from "../pages/Reports";
 import Dashboard from "../pages/Dashboard";
 import AuditLogs from "../pages/AuditLogs";
+import UserManagement from "../pages/UserManagement";
+import Admin from "../pages/Admin";
 import Shell from "../components/Shell";
 
 function LocationProbe() {
@@ -44,7 +46,121 @@ describe("Weekly 11 frontend workflows", () => {
   beforeEach(() => {
     mockApi.get.mockReset();
     mockApi.post.mockReset();
+    mockApi.put.mockReset();
+    mockApi.patch.mockReset();
     mockUseAuth.mockReset();
+  });
+
+  it("assigns a user role through the admin roles endpoint", async () => {
+    mockApi.get
+      .mockResolvedValueOnce({ data: { id: 8, fullName: "Maya Putri", username: "maya", active: true, roles: ["REQUESTER"] } })
+      .mockResolvedValueOnce({ data: { id: 8, roles: ["REQUESTER"] } });
+    mockApi.put.mockResolvedValue({ data: { id: 8, roles: ["AGENT", "REQUESTER"] } });
+
+    renderAt("/admin/users/8", <UserManagement userId="8" />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Maya Putri" });
+    await user.click(screen.getByLabelText("Agent"));
+    await user.click(screen.getByRole("button", { name: "Save Roles" }));
+
+    await waitFor(() => expect(mockApi.put).toHaveBeenCalledWith("/users/8/roles", {
+      roles: ["REQUESTER", "AGENT"],
+    }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Roles saved successfully.");
+  });
+
+  it("confirms and sends the backend deactivate action for a user", async () => {
+    mockApi.get
+      .mockResolvedValueOnce({ data: { id: 8, fullName: "Maya Putri", username: "maya", active: true, roles: ["REQUESTER"] } })
+      .mockResolvedValueOnce({ data: { id: 8, roles: ["REQUESTER"] } });
+    mockApi.patch.mockResolvedValue({ status: 204 });
+
+    renderAt("/admin/users/8", <UserManagement userId="8" />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Maya Putri" });
+    await user.click(screen.getByRole("button", { name: "Deactivate" }));
+    await user.click(screen.getByRole("button", { name: "Deactivate account" }));
+
+    await waitFor(() => expect(mockApi.patch).toHaveBeenCalledWith("/users/8/deactivate"));
+    expect(await screen.findByText("Inactive")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent("Account deactivated.");
+  });
+
+  it("renders user detail instead of audit logs when opening /admin/users/:userId through Admin", async () => {
+    mockApi.get
+      .mockResolvedValueOnce({ data: { id: 8, fullName: "Maya Putri", username: "maya", employeeNumber: "EMP-108", active: true, roles: ["REQUESTER"] } })
+      .mockResolvedValueOnce({ data: { userId: 8, roles: ["REQUESTER"] } });
+
+    renderAt("/admin/users/8", <Admin />, null, "/admin/users/:userId");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Maya Putri" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Deactivate" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Roles" })).toBeInTheDocument();
+    expect(screen.queryByText("System events")).not.toBeInTheDocument();
+    expect(mockApi.get.mock.calls.some(([path]) => path === "/audit-logs")).toBe(false);
+  });
+
+  it("shows Spring ProblemDetail error messages and closes the status dialog on failure", async () => {
+    mockApi.get
+      .mockResolvedValueOnce({ data: { id: 1, fullName: "Admin User", username: "admin", active: true, roles: ["ADMIN"] } })
+      .mockResolvedValueOnce({ data: { userId: 1, roles: ["ADMIN"] } });
+    mockApi.patch.mockRejectedValue({
+      response: { status: 409, data: { detail: "The last active administrator cannot be deactivated" } },
+    });
+
+    renderAt("/admin/users/1", <UserManagement userId="1" />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Admin User" });
+    await user.click(screen.getByRole("button", { name: "Deactivate" }));
+    await user.click(screen.getByRole("button", { name: "Deactivate account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The last active administrator cannot be deactivated");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("renders audit logs when opening /admin/audit through Admin and supports role change and actor filters", async () => {
+    mockApi.get.mockImplementation((path) => {
+      if (path === "/audit-logs") return Promise.resolve({
+        data: {
+          content: [{ id: 50, actorId: 8, actorName: "Maya", action: "USER_ROLE_CHANGED", entityType: "USER", entityId: "9", createdAt: "2026-12-22T03:15:00Z" }],
+          totalElements: 1,
+          totalPages: 1,
+        },
+      });
+      if (path === "/users") return Promise.resolve({ data: { content: [{ id: 8, fullName: "Maya" }] } });
+      return Promise.resolve({ data: [] });
+    });
+
+    renderAt("/admin/audit", <Admin />, null, "/admin/:section");
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("AL-0050")).toBeInTheDocument();
+    expect(screen.getAllByText("User role changed").length).toBeGreaterThan(0);
+    await user.selectOptions(screen.getAllByLabelText("Actor")[0], "8");
+    await user.selectOptions(screen.getAllByLabelText("Action")[0], "USER_ROLE_CHANGED");
+
+    await waitFor(() => expect(mockApi.get.mock.calls.some(([path, config]) =>
+      path === "/audit-logs" &&
+      config?.params?.actorId === "8" &&
+      config?.params?.action === "USER_ROLE_CHANGED",
+    )).toBe(true));
+  });
+
+  it("confirms and sends the backend activate action for an inactive user", async () => {
+    mockApi.get
+      .mockResolvedValueOnce({ data: { id: 8, fullName: "Maya Putri", username: "maya", active: false, roles: ["REQUESTER"] } })
+      .mockResolvedValueOnce({ data: { id: 8, roles: ["REQUESTER"] } });
+    mockApi.patch.mockResolvedValue({ status: 204 });
+
+    renderAt("/admin/users/8", <UserManagement userId="8" />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Maya Putri" });
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    await user.click(screen.getByRole("button", { name: "Activate account" }));
+
+    await waitFor(() => expect(mockApi.patch).toHaveBeenCalledWith("/users/8/activate"));
+    expect(await screen.findByText("Active")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent("Account activated.");
   });
 
   it("redirects unauthenticated users from protected routes to login", async () => {

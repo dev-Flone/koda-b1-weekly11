@@ -124,7 +124,7 @@ export default function Admin() {
         );
       return;
     }
-    if (section === "users" || section === "audit") return;
+    if (userId || section === "users" || section === "audit") return;
     if (section === "teams") {
       getTeamsWithMemberCounts()
         .then(setRows)
@@ -154,7 +154,7 @@ export default function Admin() {
       .catch((err) =>
         setError(err.response?.data?.message || "Could not load data"),
       );
-  }, [section, teamId]);
+  }, [section, teamId, userId]);
 
   useEffect(() => {
     if (page >= totalPages) setPage(Math.max(0, totalPages - 1));
@@ -293,7 +293,7 @@ export default function Admin() {
         ) : !error ? (
           <div className="user-detail-loading">Loading support team…</div>
         ) : null
-      ) : section === "users" ? (
+      ) : userId || section === "users" ? (
         <UserManagement userId={userId} />
       ) : section === "categories" || section === "teams" ? (
         <div className="admin-listing-page">
@@ -555,8 +555,10 @@ export default function Admin() {
             </div>
           </section>
         </div>
-      ) : (
+      ) : section === "audit" ? (
         <AuditLogs />
+      ) : (
+        <div className="empty-state">Administration section not found.</div>
       )}
       {categoryEditorOpen && (
         <div

@@ -83,7 +83,7 @@ public class AuditLogService {
             var actor = root.join("actor", jakarta.persistence.criteria.JoinType.LEFT);
             if (actorId != null) predicates.add(builder.equal(actor.get("id"), actorId));
             if (actionFilter != null) predicates.add(builder.like(builder.lower(root.get("action")), "%" + actionFilter.toLowerCase(Locale.ROOT) + "%"));
-            if (entityTypeFilter != null) predicates.add(builder.like(builder.lower(root.get("entityType")), "%" + entityTypeFilter.toLowerCase(Locale.ROOT) + "%"));
+            if (entityTypeFilter != null) predicates.add(builder.equal(builder.lower(root.get("entityType")), entityTypeFilter.toLowerCase(Locale.ROOT)));
             if (entityIdFilter != null) predicates.add(builder.equal(root.get("entityId"), entityIdFilter));
             if (correlationFilter != null) predicates.add(builder.equal(root.get("correlationId"), correlationFilter));
             if (searchFilter != null) {

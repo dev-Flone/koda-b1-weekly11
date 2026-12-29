@@ -11,6 +11,10 @@ const roleLabels = {
   ADMIN: "Admin",
 };
 
+function apiErrorMessage(err, fallback) {
+  return err.response?.data?.detail || err.response?.data?.message || fallback;
+}
+
 function initials(name = "") {
   return name
     .trim()
@@ -60,14 +64,21 @@ export default function UserManagement({ userId }) {
       });
       setData(result);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not load users");
+      setError(apiErrorMessage(err, "Could not load users"));
     } finally {
       setLoading(false);
     }
   }, [active, page, role, search]);
 
   useEffect(() => {
-    if (!userId) load();
+    setError("");
+    setSuccess("");
+    setPendingStatus(false);
+    if (!userId) {
+      setDetail(null);
+      setSelectedRoles([]);
+      load();
+    }
   }, [load, userId]);
 
   useEffect(() => {
@@ -75,6 +86,10 @@ export default function UserManagement({ userId }) {
     let cancelled = false;
     setLoading(true);
     setError("");
+    setSuccess("");
+    setPendingStatus(false);
+    setDetail(null);
+    setSelectedRoles([]);
     Promise.all([
       api.get(`/users/${userId}`),
       api.get(`/users/${userId}/roles`),
@@ -82,13 +97,11 @@ export default function UserManagement({ userId }) {
       .then(([userResult, roleResult]) => {
         if (cancelled) return;
         setDetail(userResult.data);
-        setSelectedRoles(roleResult.data.roles || []);
+        setSelectedRoles(roleResult.data.roles || userResult.data.roles || []);
       })
       .catch((err) => {
         if (!cancelled)
-          setError(
-            err.response?.data?.message || "Could not load user details",
-          );
+          setError(apiErrorMessage(err, "Could not load user details"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -107,14 +120,15 @@ export default function UserManagement({ userId }) {
       const { data: updated } = await api.put(`/users/${detail.id}/roles`, {
         roles: selectedRoles,
       });
-      setSelectedRoles(updated.roles || selectedRoles);
+      const updatedRoles = updated.roles || selectedRoles;
+      setSelectedRoles(updatedRoles);
       setDetail((current) => ({
         ...current,
-        roles: updated.roles || selectedRoles,
+        roles: updatedRoles,
       }));
       setSuccess("Roles saved successfully.");
     } catch (err) {
-      setError(err.response?.data?.message || "Could not update user roles");
+      setError(apiErrorMessage(err, "Could not update user roles"));
     } finally {
       setRolesBusy(false);
     }
@@ -124,6 +138,7 @@ export default function UserManagement({ userId }) {
     if (!detail) return;
     setRolesBusy(true);
     setError("");
+    setSuccess("");
     try {
       await api.patch(
         `/users/${detail.id}/${detail.active ? "deactivate" : "activate"}`,
@@ -133,9 +148,8 @@ export default function UserManagement({ userId }) {
       setSuccess(`Account ${nextActive ? "activated" : "deactivated"}.`);
       setPendingStatus(false);
     } catch (err) {
-      setError(
-        err.response?.data?.message || "User status could not be updated",
-      );
+      setError(apiErrorMessage(err, "User status could not be updated"));
+      setPendingStatus(false);
     } finally {
       setRolesBusy(false);
     }

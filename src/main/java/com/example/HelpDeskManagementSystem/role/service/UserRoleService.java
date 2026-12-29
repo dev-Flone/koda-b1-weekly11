@@ -56,6 +56,7 @@ public class UserRoleService {
                     .collect(Collectors.toSet());
 
             Set<String> unknownCodes = new HashSet<>();
+            unknownCodes.addAll(roleCodes);
             unknownCodes.removeAll(existingCodes);
 
             throw new BusinessRuleException("Unknown role codes: " + unknownCodes);
